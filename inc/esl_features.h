@@ -13,11 +13,20 @@
 #define CDC_ACM_DATA_EPIN       NRF_DRV_USBD_EPIN4
 #define CDC_ACM_DATA_EPOUT      NRF_DRV_USBD_EPOUT4
 
-#define READ_SIZE   1
-#define CMD_SIZE    16
+#define READ_SIZE    1
+#define CMD_SIZE     16
+#define HISTORY_SIZE 5
 
 #define CMD_COUNT   3
 #define ARGS_COUNT  4
+
+#define INPUT_MODE  0
+#define ESC_MODE    1
+#define ARROW_MODE  2
+
+#define CLEAR_LINE_SEQ      "\r\x1B[2K"
+#define CLEAR_LINE_SEQ_LEN  (sizeof(CLEAR_LINE_SEQ) - 1) // ровно 5 байт без '\0'
+
 
 typedef enum
 {
@@ -38,18 +47,20 @@ typedef enum
 typedef enum
 {
     UNKNOWN = 0,
-    RANGE_255,
-    RANGE_360,
-    OVERFLOW_BUF,
-    CLI_ERROR_COUNT
+    RANGE_255 = 1,
+    RANGE_360 = 2,
+    OVERFLOW_BUF = 3,
+    CLI_ERROR_COUNT = 4
 } cli_error_t;
 
 typedef struct
 {
     cli_state_t state;
     char rx_byte[READ_SIZE];
+    char last_cmd[CMD_SIZE];
     char cmd_buffer[CMD_SIZE];
-    uint32_t cmd_buf_idx;
+    uint8_t esc_state;
+    uint8_t cmd_buf_idx;
     bool cmd_buf_overflow;
     volatile bool tx_done;
     volatile bool cmd_ready;
@@ -61,6 +72,8 @@ typedef struct
     char* command_description;
     void (*handler)(char** command, uint32_t count);
 } cli_command_t;
+
+typedef void (*cli_state_handler_t)(cli_event_t event);
 
 void esl_cli_process(void);
 #endif

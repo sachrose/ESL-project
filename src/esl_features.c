@@ -10,23 +10,25 @@ static const uint16_t esl_device_id[ESL_LEDS_NUMBER] = ESL_DEVICE_ID;
 static void cli_init(void);
 static void usb_ev_handler(app_usbd_class_inst_t const * p_inst, app_usbd_cdc_acm_user_event_t event);
 
+static void esl_fsm_cli(cli_event_t event);
+static void state_sleep_handler(cli_event_t event);
+static void state_receiving_handler(cli_event_t event);
+static void state_execution_handler(cli_event_t event);
+
+static void cli_execute_command(char* command);
 static void cmd_rgb_handler(char** command, uint32_t count);
 static void cmd_hsv_handler(char** command, uint32_t count);
 static void cmd_help_handler(char** command, uint32_t count);
 
 static void esl_cli_print(char* string);
+static void erase_input(void);
 static bool is_valid_number(char* string, uint32_t min, uint32_t max, uint32_t* out_value);
 
-static void esl_fsm_cli(cli_event_t event);
-static void cli_execute_command(char* command);
-
-static cli_context_t cli_context =
+static cli_state_handler_t cli_state_handlers[CLI_STATE_COUNT] =
 {
-    .state = SLEEP,
-    .cmd_buf_idx = 0,
-    .cmd_buf_overflow = false,
-    .tx_done = false,
-    .cmd_ready = false
+    state_sleep_handler,
+    state_receiving_handler,
+    state_execution_handler
 };
 
 static const cli_command_t commands_list[] = 
@@ -42,6 +44,16 @@ static char* cli_errors_list[CLI_ERROR_COUNT] =
     [RANGE_255] = "Error: R, G, B must be numbers in range 0..255\r\n",
     [RANGE_360] ="Error: H, S, V must be numbers in range 0..360, 0..100, 0..100\r\n",
     [OVERFLOW_BUF] = "Error: Buffer overflow!\r\n"
+};
+
+static cli_context_t cli_context =
+{
+    .state = SLEEP,
+    .esc_state = INPUT_MODE,
+    .cmd_buf_idx = 0,
+    .cmd_buf_overflow = false,
+    .tx_done = false,
+    .cmd_ready = false
 };
 
 APP_USBD_CDC_ACM_GLOBAL_DEF(usb_cdc_acm,
@@ -76,7 +88,7 @@ static void usb_ev_handler(app_usbd_class_inst_t const* p_inst, app_usbd_cdc_acm
         case APP_USBD_CDC_ACM_USER_EVT_TX_DONE:
         {
             cli_context.tx_done = true;
-            ESL_LOG_INFO("TX done");
+            ESL_LOG_DEBUG("TX done");
             break;
         }
         case APP_USBD_CDC_ACM_USER_EVT_RX_DONE:
@@ -98,6 +110,184 @@ static void usb_ev_handler(app_usbd_class_inst_t const* p_inst, app_usbd_cdc_acm
     }
 }
 
+static void esl_fsm_cli(cli_event_t event)
+{
+    if (event == PORT_CLOSE)
+    {
+        cli_context.state = SLEEP;
+        
+        goto esl_fsm_cli_end;
+    }    
+
+    cli_state_handlers[cli_context.state](event);
+
+esl_fsm_cli_end:
+    return;
+}
+
+static void state_sleep_handler(cli_event_t event)
+{
+    if (event == PORT_OPEN)
+    {
+        cli_context.esc_state = INPUT_MODE;
+        cli_context.cmd_buffer[0] = '\0';
+        cli_context.cmd_buf_idx = 0;
+        cli_context.tx_done = false;
+        cli_context.cmd_ready = false;
+        cli_context.cmd_buf_overflow = false;
+        cli_context.state = RECEIVING;
+        app_usbd_cdc_acm_read(&usb_cdc_acm, cli_context.rx_byte, READ_SIZE);
+    }
+}
+
+static void state_receiving_handler(cli_event_t event)
+{
+    if (event == RX_CHAR)
+    {
+        char ch = *cli_context.rx_byte;
+
+        if (cli_context.esc_state == ESC_MODE)
+        {
+            cli_context.esc_state = (ch == '[') ? ARROW_MODE : INPUT_MODE;
+            goto state_receiving_handler_end;
+        }
+        else if (cli_context.esc_state == ARROW_MODE)
+        {
+            cli_context.esc_state = INPUT_MODE;
+
+            if (ch == 'A' && cli_context.last_cmd[0] != '\0')
+            {
+                char line_buf[CMD_SIZE + CLEAR_LINE_SEQ_LEN];
+                uint8_t tx_len = 0;
+                
+                if (cli_context.cmd_buf_idx > 0)
+                {
+                    memcpy(line_buf, CLEAR_LINE_SEQ, CLEAR_LINE_SEQ_LEN);
+                    tx_len = CLEAR_LINE_SEQ_LEN;
+                }
+                               
+                strcpy(cli_context.cmd_buffer, cli_context.last_cmd);
+                uint8_t length = strlen(cli_context.cmd_buffer);
+                cli_context.cmd_buf_idx = length;
+                cli_context.cmd_buf_overflow = false;
+                memcpy(&line_buf[tx_len], cli_context.cmd_buffer, length);
+                app_usbd_cdc_acm_write(&usb_cdc_acm, line_buf, (length + tx_len));
+            }
+            else if (ch == 'B')
+            {
+                erase_input();
+            }
+            goto state_receiving_handler_end;
+        }
+
+        switch (ch)
+        {
+            case 0x1B:
+            {
+                cli_context.esc_state = ESC_MODE;
+                goto state_receiving_handler_end;
+            }
+            case '\r':
+            case '\n':
+            {
+                app_usbd_cdc_acm_write(&usb_cdc_acm, "\r\n", 2);
+                if (cli_context.cmd_buf_idx > 0)
+                {
+                    cli_context.cmd_buffer[cli_context.cmd_buf_idx] = '\0';
+                    cli_context.cmd_buf_idx = 0;
+                    cli_context.cmd_ready = true;
+                    cli_context.state = EXECUTION;
+                }
+                break;
+            }
+            case '\b':
+            case 0x7F:
+            {
+                if (cli_context.cmd_buf_idx > 0)
+                {
+                    cli_context.cmd_buf_idx--;
+                    cli_context.cmd_buf_overflow = false;
+                    app_usbd_cdc_acm_write(&usb_cdc_acm, "\b \b", 3);
+                }
+                break;
+            }
+            default:
+            {
+                if (ch >= 0x20 && ch < 0x7F) // Только печатные ASCII-символы
+                {
+                    app_usbd_cdc_acm_write(&usb_cdc_acm, cli_context.rx_byte, READ_SIZE);
+                    if (!cli_context.cmd_ready && cli_context.cmd_buf_idx < (CMD_SIZE - 1))
+                    {
+                        cli_context.cmd_buffer[cli_context.cmd_buf_idx++] = ch;
+                    }
+                    else
+                    {
+                        cli_context.cmd_buf_overflow = true;
+                    }
+                }
+                break;
+            }
+        }
+       
+    }
+state_receiving_handler_end:
+    return;
+}
+
+static void state_execution_handler(cli_event_t event)
+{   
+    if (event ==  JUST_DO_IT)
+    {
+        if (cli_context.cmd_buf_overflow)
+        {
+            esl_cli_print(cli_errors_list[OVERFLOW_BUF]);
+            cli_context.cmd_buf_idx = 0;
+            cli_context.cmd_buf_overflow = false;
+        }
+        else
+        {
+            cli_execute_command(cli_context.cmd_buffer);
+        }
+
+        cli_context.cmd_ready = false;
+        cli_context.state = RECEIVING;
+    }
+}
+
+static void cli_execute_command(char* command)
+{
+    strcpy(cli_context.last_cmd, cli_context.cmd_buffer);
+    
+    uint32_t count = 0;
+    char *all_args[ARGS_COUNT] = {NULL};    
+    char *arg = strtok(command, " ");
+        
+    while (arg != NULL && count < ARGS_COUNT)
+    {
+        all_args[count++] = arg;
+        arg = strtok(NULL, " ");
+    }
+
+    if (count == 0)
+    {
+        goto cli_execute_command_end;
+    }
+
+    for (uint32_t i = 0; i < CMD_COUNT; i++)
+    {
+        if (strcmp(all_args[0], commands_list[i].command_name) == 0)
+        {
+            commands_list[i].handler(all_args, count);
+            goto cli_execute_command_end;
+        }
+    }
+
+    esl_cli_print(cli_errors_list[UNKNOWN]);
+
+cli_execute_command_end:
+    return;
+}
+
 static void cmd_rgb_handler(char** command, uint32_t count)
 {
     if (count != 4)
@@ -111,7 +301,7 @@ static void cmd_rgb_handler(char** command, uint32_t count)
         is_valid_number(command[2], MIN_COLOR_VALUE, MAX_RGB, &g) &&
         is_valid_number(command[3], MIN_COLOR_VALUE, MAX_RGB, &b))
     {
-        rgb_from_cli((uint8_t)r, (uint8_t)g, (uint8_t)b);
+        rgb_from_cli(r, g, b);
     }
     else
     {
@@ -170,7 +360,7 @@ static void esl_cli_print(char* string)
     uint32_t length = strlen(string);
     if (length == 0)
     {
-        return;
+        goto esl_cli_print_end;
     }
 
     cli_context.tx_done = false;
@@ -181,6 +371,18 @@ static void esl_cli_print(char* string)
             /* Nothing to do */
         }
     }
+esl_cli_print_end:
+    return;
+}
+
+static void erase_input(void)
+{
+    if (cli_context.cmd_buf_idx > 0)
+    {
+        app_usbd_cdc_acm_write(&usb_cdc_acm, CLEAR_LINE_SEQ, CLEAR_LINE_SEQ_LEN);
+        cli_context.cmd_buf_idx = 0;
+    }
+    cli_context.cmd_buf_overflow = false;
 }
 
 static bool is_valid_number(char* string, uint32_t min, uint32_t max, uint32_t* out_value)
@@ -220,133 +422,9 @@ is_valid_number_end:
     return result;
 }
 
-static void esl_fsm_cli(cli_event_t event)
-{
-    switch (cli_context.state)
-    {
-        case SLEEP:
-        {
-            if (event == PORT_OPEN)
-            {
-                cli_context.cmd_buf_idx = 0;
-                cli_context.cmd_ready = false;
-                cli_context.cmd_buf_overflow = false;
-                cli_context.state = RECEIVING;
-                app_usbd_cdc_acm_read(&usb_cdc_acm, cli_context.rx_byte, READ_SIZE);
-            }
-            break;
-        }
-        case RECEIVING:
-        {
-            if (event == PORT_CLOSE)
-            {
-                cli_context.state = SLEEP;
-            }
-            else if (event == RX_CHAR)
-            {
-                char ch = *cli_context.rx_byte;
-                
-                if (ch == '\r' || ch == '\n')
-                {
-                    app_usbd_cdc_acm_write(&usb_cdc_acm, "\r\n", 2);
-                    if (cli_context.cmd_buf_idx > 0)
-                    {
-                        cli_context.cmd_buffer[cli_context.cmd_buf_idx] = '\0';
-                        cli_context.cmd_buf_idx = 0;
-                        cli_context.cmd_ready = true;
-                        cli_context.state = EXECUTION;
-                    }
-                }
-                else if (ch == '\b'|| ch == 0x7F)
-                {
-                    if (cli_context.cmd_buf_idx > 0)
-                    {
-                        cli_context.cmd_buf_idx--;
-                        cli_context.cmd_buf_overflow = false;
-                        app_usbd_cdc_acm_write(&usb_cdc_acm, "\b \b", 3);
-                    }
-                }
-                else 
-                    if (!cli_context.cmd_ready && cli_context.cmd_buf_idx < (CMD_SIZE - 1))
-                    {
-                        cli_context.cmd_buffer[cli_context.cmd_buf_idx++] = ch;
-                        app_usbd_cdc_acm_write(&usb_cdc_acm, cli_context.rx_byte, READ_SIZE);
-                    }
-                    else
-                    {
-                        cli_context.cmd_buf_overflow = true;
-                    }
-            }
-            break;
-        }
-        case EXECUTION:
-        {           
-            if (event ==  PORT_CLOSE)
-            {
-                cli_context.cmd_ready = false;
-                cli_context.state = SLEEP;
-            }
-            
-            if (event ==  JUST_DO_IT)
-            {
-                if (cli_context.cmd_buf_overflow)
-                {
-                    esl_cli_print(cli_errors_list[OVERFLOW_BUF]);
-                    cli_context.cmd_buf_idx = 0;
-                    cli_context.cmd_buf_overflow = false;
-                }
-                else
-                {
-                    cli_execute_command(cli_context.cmd_buffer);
-                }
-
-                cli_context.cmd_ready = false;
-                cli_context.state = RECEIVING;
-            }                               
-            break;
-        }    
-        default:
-        {
-            break;
-        }
-    }
-}
-
-static void cli_execute_command(char* command)
-{
-    uint32_t count = 0;
-    char *all_args[ARGS_COUNT] = {NULL};
-    char *arg = strtok(command, " ");
-        
-    while (arg != NULL && count < ARGS_COUNT)
-    {
-        all_args[count++] = arg;
-        arg = strtok(NULL, " ");
-    }
-
-    if (count == 0)
-    {
-        goto cli_execute_command_end;
-    }
-
-    for (uint32_t i = 0; i < CMD_COUNT; i++)
-    {
-        if (strcmp(all_args[0], commands_list[i].command_name) == 0)
-        {
-            commands_list[i].handler(all_args, count);
-            goto cli_execute_command_end;
-        }
-    }
-
-    esl_cli_print(cli_errors_list[UNKNOWN]);
-
-cli_execute_command_end:
-    return;
-}
-
 void esl_cli_process(void)
 {
-    if (cli_context.cmd_ready)
+    if (cli_context.state == EXECUTION && cli_context.cmd_ready)
     {
         ESL_LOG_INFO("Executing command: %s", cli_context.cmd_buffer);
         esl_fsm_cli(JUST_DO_IT);
@@ -381,4 +459,3 @@ void hardware_init(void)
 
     ESL_LOG_INFO("<hardware_init()");
 }
-

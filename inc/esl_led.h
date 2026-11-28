@@ -77,7 +77,7 @@ void start_editing(void);
 void stop_editing(void);
 
 #if ESTC_USB_CLI_ENABLED
-void rgb_from_cli(uint8_t r, uint8_t g, uint8_t b);
+void rgb_from_cli(uint32_t r, uint32_t g, uint32_t b);
 
 void hsv_from_cli(uint16_t h, uint8_t s, uint8_t v);
 #endif

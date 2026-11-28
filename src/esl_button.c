@@ -5,6 +5,27 @@
 #include "nrfx_gpiote.h"
 #include "esl_log.h"
 
+static bool esl_button_state_get(void);
+static void button_IRQHandler(nrfx_gpiote_pin_t pin, nrf_gpiote_polarity_t action);
+static void debounce_IRQHandler(void * p_context);
+static void action_IRQHandler(void * p_context);
+
+static void esl_fsm_button(button_event_t event);
+static void state_sleep_handler(button_event_t event);
+static void state_1_click_handler(button_event_t event);
+static void state_hold_handler(button_event_t event);
+static void state_wait_click_handler(button_event_t event);
+static void state_2_click_handler(button_event_t event);
+
+static button_state_handler_t btn_state_handlers[BTN_STATE_COUNT] =
+{
+    state_sleep_handler,
+    state_1_click_handler,
+    state_hold_handler,
+    state_wait_click_handler,
+    state_2_click_handler
+};
+
 static button_context_t button_context =
 {
     .single_click_callback = NULL,
@@ -16,6 +37,43 @@ static button_context_t button_context =
 
 APP_TIMER_DEF(debounce);
 APP_TIMER_DEF(action);
+
+static bool esl_button_state_get(void)
+{
+    bool pin_set = nrf_gpio_pin_read(BUTTON) ? true : false;
+    return !pin_set;
+}
+
+static void button_IRQHandler(nrfx_gpiote_pin_t pin, nrf_gpiote_polarity_t action)
+{
+    nrfx_gpiote_in_event_disable(BUTTON);
+
+    app_timer_start(debounce, APP_TIMER_TICKS(DEBOUNCE_TIME_MS), NULL);
+}
+
+static void debounce_IRQHandler(void * p_context)
+{
+    nrfx_gpiote_in_event_enable(BUTTON, true);
+
+    if (esl_button_state_get())
+    {
+        esl_fsm_button(BTN_EVENT_PRESSED);
+    }
+    else
+    {
+        esl_fsm_button(BTN_EVENT_RELEASED);
+    }
+}
+
+static void action_IRQHandler(void * p_context)
+{
+    esl_fsm_button(BTN_EVENT_TIMER_TIMEOUT);
+}
+
+static void esl_fsm_button(button_event_t event)
+{
+    btn_state_handlers[button_context.state](event);
+}
 
 static void state_sleep_handler(button_event_t event)
 {
@@ -92,52 +150,6 @@ static void state_2_click_handler(button_event_t event)
             button_context.double_click_callback();
         }        
     }
-}
-
-static button_state_handler_t btn_state_handlers[BTN_STATE_COUNT] =
-{
-    state_sleep_handler,
-    state_1_click_handler,
-    state_hold_handler,
-    state_wait_click_handler,
-    state_2_click_handler
-};
-
-static void esl_fsm_button(button_event_t event)
-{
-    btn_state_handlers[button_context.state](event);
-}
-
-static bool esl_button_state_get(void)
-{
-    bool pin_set = nrf_gpio_pin_read(BUTTON) ? true : false;
-    return !pin_set;
-}
-
-static void button_IRQHandler(nrfx_gpiote_pin_t pin, nrf_gpiote_polarity_t action)
-{
-    nrfx_gpiote_in_event_disable(BUTTON);
-
-    app_timer_start(debounce, APP_TIMER_TICKS(DEBOUNCE_TIME_MS), NULL);
-}
-
-static void debounce_IRQHandler(void * p_context)
-{
-    nrfx_gpiote_in_event_enable(BUTTON, true);
-
-    if (esl_button_state_get())
-    {
-        esl_fsm_button(BTN_EVENT_PRESSED);
-    }
-    else
-    {
-        esl_fsm_button(BTN_EVENT_RELEASED);
-    }
-}
-
-static void action_IRQHandler(void * p_context)
-{
-    esl_fsm_button(BTN_EVENT_TIMER_TIMEOUT);
 }
 
 void esl_button_config(button_callback_t single_click_callback,
