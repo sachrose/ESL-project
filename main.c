@@ -40,6 +40,7 @@
 
 #include <stdbool.h>
 #include "nrf_gpio.h"
+#include "esl_led.h"
 #include "esl_log.h"
 #include "esl_features.h"
 #include "cmsis_gcc.h"
@@ -59,6 +60,7 @@ int main(void)
         esl_cli_process();
 #endif
     
+        esl_led_pwm_process();
         esl_log_process();
 
         __WFE();

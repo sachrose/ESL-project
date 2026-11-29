@@ -71,11 +71,13 @@ static led_color_context_t led_color_context =
     .save_color_callback = NULL,
     .state = VIEWING,
     .event = VIEW_COLOR,
+    .btn_event = LED_EVENT_COUNT,
     .phase_down.status = false,
     .phase_down.hue = false,
     .phase_down.sat = false,
     .phase_down.val = false,
-    .status_duty = 0 
+    .status_duty = 0,
+    .tick_event = false
 };
 
 static void esl_fsm_led(led_event_t event)
@@ -90,7 +92,7 @@ static void esl_fsm_led(led_event_t event)
 
     if (event == VIEW_COLOR)
     {
-        esl_log_color(led_event_names[led_color_context.event],
+        esl_log_color(led_event_names[event],
                       led_color_context.new_color.hue,
                       led_color_context.new_color.sat,
                       led_color_context.new_color.val);
@@ -108,6 +110,7 @@ static void esl_fsm_led(led_event_t event)
         }
         else if (led_color_context.state == VIEWING)
         {
+            led_color_context.event = VIEW_COLOR;
             led_color_context.status_duty = MIN_COLOR_VALUE;
             app_timer_stop(pwm_0_tick);
         }
@@ -123,6 +126,15 @@ static void esl_fsm_led(led_event_t event)
                       led_color_context.new_color.hue,
                       led_color_context.new_color.sat,
                       led_color_context.new_color.val);
+    }
+    else if (event == STOP_EDITING)
+    {
+        led_color_context.event = event;
+        esl_log_color(led_event_names[led_color_context.event],
+                      led_color_context.new_color.hue,
+                      led_color_context.new_color.sat,
+                      led_color_context.new_color.val);
+        led_color_context.event = VIEW_COLOR;
     }
     else if (event == PWM_TICK && led_color_context.event == START_EDITING)
     {
@@ -219,7 +231,7 @@ static void state_editing_v_handler(led_event_t event)
 
 static void pwm_0_tick_handler(void * p_context)
 {
-    esl_fsm_led(PWM_TICK);
+    led_color_context.tick_event = true;
 }
 
 static void hsv_to_rgb(uint32_t* r, uint32_t* g, uint32_t* b)
@@ -344,24 +356,40 @@ void esl_pwm_led_config(hsv_color_t start_color, led_save_color_callback_t save_
     nrfx_pwm_simple_playback(&pwm_0, &seq_0, 1, NRFX_PWM_FLAG_LOOP);
 }
 
+void esl_led_pwm_process(void)
+{
+    if (led_color_context.btn_event != LED_EVENT_COUNT)
+    {
+        led_event_t event = led_color_context.btn_event;
+        led_color_context.btn_event = LED_EVENT_COUNT;
+        esl_fsm_led(event);
+    }    
+    
+    if (led_color_context.tick_event)
+    {
+        led_color_context.tick_event = false;
+        esl_fsm_led(PWM_TICK);
+    }
+}
+
 void view_current_color(void)
 {
-    esl_fsm_led(VIEW_COLOR);
+    led_color_context.btn_event = VIEW_COLOR;
 }
 
 void change_mode(void)
 {
-   esl_fsm_led(CHANGE_MODE);
+   led_color_context.btn_event = CHANGE_MODE;
 }
 
 void start_editing(void)
 {
-    esl_fsm_led(START_EDITING);
+    led_color_context.btn_event = START_EDITING;
 }
 
 void stop_editing(void)
 {
-    esl_fsm_led(STOP_EDITING);
+    led_color_context.btn_event = STOP_EDITING;
 }
 
 #if ESTC_USB_CLI_ENABLED
