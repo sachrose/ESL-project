@@ -50,11 +50,6 @@ int main(void)
 
     while (true)
     {
-        __WFE();
-
-        __SEV();
-        __WFE();
-
 #if ESTC_USB_CLI_ENABLED
         while (app_usbd_event_queue_process())
         {
@@ -65,6 +60,10 @@ int main(void)
 #endif
     
         esl_log_process();
+
+        __WFE();
+        __SEV();
+        __WFE();
     }
 }  
 
