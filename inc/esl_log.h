@@ -9,7 +9,7 @@
 #define ESL_LOG_INFO(...)       NRF_LOG_INTERNAL_INFO( __VA_ARGS__)
 #define ESL_LOG_DEBUG(...)      NRF_LOG_INTERNAL_DEBUG( __VA_ARGS__)
 
-#define LOG_TICK 10
+#define LOG_TICK 1
 
 void log_init(void);
 

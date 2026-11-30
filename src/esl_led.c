@@ -5,21 +5,20 @@
 #include "esl_log.h"
 
 static void esl_fsm_led(led_event_t event);
-static void state_viewing_handler(led_event_t event);
-static void state_editing_h_handler(led_event_t event);
-static void state_editing_s_handler(led_event_t event);
-static void state_editing_v_handler(led_event_t event);
+static void pwm_ticks_handler(void);
+static void change_mode_handler(led_state_t new_state);
 
-static void pwm_0_tick_handler(void * p_context);
-static void hsv_to_rgb(uint32_t* r, uint32_t* g, uint32_t* b);
-static void set_color_to_channels(uint32_t r, uint32_t g, uint32_t b);
-static void update_pwm(void);
-static void smooth_value_cycle(volatile void* value_ptr,
+static bool is_color_diff(hsv_color_t current, hsv_color_t new);
+static void update_status_pwm(uint16_t status_duty);
+static void update_rgb_pwm(void);
+static void hsv_to_rgb(hsv_color_t* hsv, uint32_t* r, uint32_t* g, uint32_t* b);
+static void smooth_value_cycle(void* value_ptr,
                                bool is_uint16,
-                               volatile bool* phase_down,
+                               bool* phase_down,
                                uint16_t step,
                                uint16_t top_value);
-static bool is_color_diff(hsv_color_t current, hsv_color_t new);
+
+static void pwm_0_tick_handler(void * p_context);
 
 #if ESTC_USB_CLI_ENABLED
 static int32_t max_value_3(int32_t a, int32_t b, int32_t c);
@@ -40,14 +39,6 @@ static nrf_pwm_sequence_t seq_0 =
 };
 
 APP_TIMER_DEF(pwm_0_tick);
-                            
-static led_state_handler_t led_state_handlers[LED_STATE_COUNT] =
-{
-    state_viewing_handler,
-    state_editing_h_handler,
-    state_editing_s_handler,
-    state_editing_v_handler
-};
 
 static char* led_state_names[LED_STATE_COUNT] = 
 {
@@ -70,23 +61,21 @@ static led_color_context_t led_color_context =
 {
     .save_color_callback = NULL,
     .state = VIEWING,
-    .event = VIEW_COLOR,
+    .phase.status = false,
+    .phase.hue = false,
+    .phase.sat = false,
+    .phase.val = false,
+    .status_duty = MIN_COLOR_VALUE,
     .btn_event = LED_EVENT_COUNT,
-    .phase_down.status = false,
-    .phase_down.hue = false,
-    .phase_down.sat = false,
-    .phase_down.val = false,
-    .status_duty = 0,
-    .tick_event = false
+    .tick_event = false,
+    .is_editing = false,
 };
 
 static void esl_fsm_led(led_event_t event)
 {
-    static uint32_t log_counter = 0;
-    led_state_t last_state;
-    
-    if ( led_color_context.state == VIEWING && (event == START_EDITING || event == STOP_EDITING))
+    if (event == PWM_TICK)
     {
+        pwm_ticks_handler();
         goto esl_fsm_led_end;
     }
 
@@ -100,175 +89,177 @@ static void esl_fsm_led(led_event_t event)
     
     if (event == CHANGE_MODE)
     {
-        last_state = led_color_context.state;
-        led_color_context.state = (led_color_context.state + 1) % LED_STATE_COUNT;
-        ESL_LOG_INFO("%s Now: %s", led_event_names[event], led_state_names[led_color_context.state]);
-
-        if (last_state == VIEWING)
-        {
-            app_timer_start(pwm_0_tick, ESL_PWM_TICK, NULL);            
-        }
-        else if (led_color_context.state == VIEWING)
-        {
-            led_color_context.event = VIEW_COLOR;
-            led_color_context.status_duty = MIN_COLOR_VALUE;
-            app_timer_stop(pwm_0_tick);
-        }
-        else if (led_color_context.state == EDITING_V)
-        {
-            led_color_context.status_duty = NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE;
-        }
-    }
-    else if (event == START_EDITING || event == STOP_EDITING)
-    {
-        led_color_context.event = event;
-        esl_log_color(led_event_names[led_color_context.event],
-                      led_color_context.new_color.hue,
-                      led_color_context.new_color.sat,
-                      led_color_context.new_color.val);
-    }
-    else if (event == STOP_EDITING)
-    {
-        led_color_context.event = event;
-        esl_log_color(led_event_names[led_color_context.event],
-                      led_color_context.new_color.hue,
-                      led_color_context.new_color.sat,
-                      led_color_context.new_color.val);
-        led_color_context.event = VIEW_COLOR;
-    }
-    else if (event == PWM_TICK && led_color_context.event == START_EDITING)
-    {
-        log_counter++;
-        if (log_counter == LOG_TICK)
-        {
-            esl_log_color(led_event_names[led_color_context.event],
-                          led_color_context.new_color.hue,
-                          led_color_context.new_color.sat,
-                          led_color_context.new_color.val);
-            log_counter = 0;
-        }
+        led_state_t new_state = (led_color_context.state + 1) % LED_STATE_COUNT;
+        ESL_LOG_INFO("%s State: %s -> %s",
+                     led_event_names[event],
+                     led_state_names[led_color_context.state],
+                     led_state_names[new_state]);
+        change_mode_handler(new_state);
+        goto esl_fsm_led_end;
     }
 
-    led_state_handlers[led_color_context.state](event);
-
-    if (event == PWM_TICK || event == CHANGE_MODE)
+    if (led_color_context.state != VIEWING)
     {
-        update_pwm();
-    }
-
+        if (event == START_EDITING)
+        {
+            led_color_context.is_editing = true;
+        }
+        else if (event == STOP_EDITING && led_color_context.is_editing)
+        {
+            led_color_context.is_editing = false;
+        }   
+    }     
+    
 esl_fsm_led_end:
     return;
 }
 
-static void state_viewing_handler(led_event_t event)
+static void pwm_ticks_handler(void) 
 {
-    if (is_color_diff(led_color_context.current_color, led_color_context.new_color))
-    {
-        esl_log_color(led_event_names[led_color_context.event],
-                      led_color_context.new_color.hue,
-                      led_color_context.new_color.sat,
-                      led_color_context.new_color.val);
-
-        led_color_context.current_color = led_color_context.new_color;
-
-        if (led_color_context.save_color_callback != NULL)
-        {
-            led_color_context.save_color_callback(led_color_context.new_color);
-        }
-
-        ESL_LOG_INFO("New color saved!");
-    }
-}
-
-static void state_editing_h_handler(led_event_t event)
-{        
-    if (event == PWM_TICK)
-    {
+    static uint32_t log_counter = 0;
+    
+    if (led_color_context.state == EDITING_H) {
         SMOOTH_VALUE_CYCLE(&led_color_context.status_duty,
-                           &led_color_context.phase_down.status,
+                           &led_color_context.phase.status,
                            ESL_STATUS_STEP_SLOW,
                            NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE);
-        
-        if (led_color_context.event == START_EDITING)
-        {
-            SMOOTH_VALUE_CYCLE(&led_color_context.new_color.hue,
-                               &led_color_context.phase_down.hue,
-                               ESL_HSV_STEP,
-                               MAX_HUE);
-        }
-    }
-}
-
-static void state_editing_s_handler(led_event_t event)
-{
-    if (event == PWM_TICK)
-    {
+        update_status_pwm(led_color_context.status_duty);
+    } 
+    else if (led_color_context.state == EDITING_S) {
         SMOOTH_VALUE_CYCLE(&led_color_context.status_duty,
-                           &led_color_context.phase_down.status,
+                           &led_color_context.phase.status,
                            ESL_STATUS_STEP_FAST,
                            NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE);
+        update_status_pwm(led_color_context.status_duty);
+    }
 
-        if (led_color_context.event == START_EDITING)
+    if (!led_color_context.is_editing)
+    {
+        goto pwm_ticks_handler_end;
+    }
+
+    switch (led_color_context.state)
+    {
+        case EDITING_H:
         {
-            SMOOTH_VALUE_CYCLE(&led_color_context.new_color.sat,
-                               &led_color_context.phase_down.sat,
-                               ESL_HSV_STEP,
-                               MAX_SAT);
+            SMOOTH_VALUE_CYCLE(&led_color_context.new_color.hue, &led_color_context.phase.hue, ESL_HSV_STEP, MAX_HUE);
+            break;
+        }
+        case EDITING_S:
+        {
+            SMOOTH_VALUE_CYCLE(&led_color_context.new_color.sat, &led_color_context.phase.sat, ESL_HSV_STEP, MAX_SAT);
+            break;
+        }
+        case EDITING_V:
+        {
+            SMOOTH_VALUE_CYCLE(&led_color_context.new_color.val, &led_color_context.phase.val, ESL_HSV_STEP, MAX_VAL);
+            break;
+        }
+        default:
+            break;;
+    }
+
+    update_rgb_pwm();
+
+    log_counter++;
+    if (log_counter == LOG_TICK)
+    {
+        esl_log_color(led_event_names[START_EDITING],
+                        led_color_context.new_color.hue,
+                        led_color_context.new_color.sat,
+                        led_color_context.new_color.val);
+        log_counter = 0;
+    }
+
+pwm_ticks_handler_end:
+    return;
+}
+
+static void change_mode_handler(led_state_t new_state)
+{
+    led_state_t last_state = led_color_context.state;
+    led_color_context.state = new_state;
+    led_color_context.is_editing = false;
+
+    if (last_state == VIEWING)
+    {
+        app_timer_start(pwm_0_tick, ESL_PWM_TICK, NULL);
+    }
+    else if (new_state == VIEWING)
+    {
+        app_timer_stop(pwm_0_tick);
+    }
+
+    switch (led_color_context.state)
+    {
+        case VIEWING:
+        {
+        if (is_color_diff(led_color_context.current_color, led_color_context.new_color))
+        {
+            led_color_context.current_color = led_color_context.new_color;
+
+            if (led_color_context.save_color_callback != NULL)
+            {
+                led_color_context.save_color_callback(led_color_context.new_color);
+            }
+
+            ESL_LOG_INFO("New color saved!");
+        }            
+            update_status_pwm(MIN_COLOR_VALUE);
+            break;
+        }
+        case EDITING_V:
+        {
+            update_status_pwm(NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE);
+            break;
+        }   
+        default:
+        {
+            break;
         }
     }
 }
 
-static void state_editing_v_handler(led_event_t event)
+static bool is_color_diff(hsv_color_t current, hsv_color_t new)
 {
-    if (event == PWM_TICK && led_color_context.event == START_EDITING)
-    {
-        SMOOTH_VALUE_CYCLE(&led_color_context.new_color.val,
-                           &led_color_context.phase_down.val,
-                           ESL_HSV_STEP,
-                           MAX_VAL);
-    }
+    return (current.hue != new.hue) || (current.sat != new.sat) || (current.val != new.val);
 }
 
-static void pwm_0_tick_handler(void * p_context)
-{
-    led_color_context.tick_event = true;
-}
-
-static void hsv_to_rgb(uint32_t* r, uint32_t* g, uint32_t* b)
+static void hsv_to_rgb(hsv_color_t* hsv, uint32_t* r, uint32_t* g, uint32_t* b)
 {    
-    if (led_color_context.new_color.sat == MIN_COLOR_VALUE) 
+    if (hsv->sat == MIN_COLOR_VALUE) 
     {
-        *r = *g = *b = led_color_context.new_color.val;
+        *r = *g = *b = hsv->val;
         goto hsv_to_rgb_end;
     }
 
-    uint16_t h = led_color_context.new_color.hue % 360;
+    uint16_t h = hsv->hue % 360;
     uint8_t region = h / 60;
     uint16_t remainder = h % 60;
     
-    uint32_t p = (led_color_context.new_color.val * (100 - led_color_context.new_color.sat)) / 100;
-    uint32_t q = (led_color_context.new_color.val * (6000 - led_color_context.new_color.sat * remainder)) / 6000;
-    uint32_t t = (led_color_context.new_color.val * (6000 - led_color_context.new_color.sat * (60 - remainder))) / 6000;
+    uint32_t p = (hsv->val * (100 - hsv->sat)) / 100;
+    uint32_t q = (hsv->val * (6000 - hsv->sat * remainder)) / 6000;
+    uint32_t t = (hsv->val * (6000 - hsv->sat * (60 - remainder))) / 6000;
 
     switch (region)
     {
-        case 0:
-            *r = led_color_context.new_color.val; *g = t; *b = p;
+        case 0:  
+            *r = hsv->val; *g = t; *b = p;
             break;
         case 1:
-            *r = q; *g = led_color_context.new_color.val; *b = p;
+            *r = q; *g = hsv->val; *b = p;
             break;
         case 2:
-            *r = p; *g = led_color_context.new_color.val; *b = t;
+            *r = p; *g = hsv->val; *b = t;
             break;
         case 3:
-            *r = p; *g = q; *b = led_color_context.new_color.val;
+            *r = p; *g = q; *b = hsv->val;
             break;
         case 4:
-            *r = t; *g = p; *b = led_color_context.new_color.val;
+            *r = t; *g = p; *b = hsv->val;
             break;
         default:
-            *r = led_color_context.new_color.val; *g = p; *b = q;
+            *r = hsv->val; *g = p; *b = q;
             break;
     }
 
@@ -276,25 +267,25 @@ hsv_to_rgb_end:
     return;
 }
 
-static void set_color_to_channels(uint32_t r, uint32_t g, uint32_t b)
+static void update_status_pwm(uint16_t status_duty)
 {
-    pwm_0_seq_values.channel_0 = led_color_context.status_duty;
-    pwm_0_seq_values.channel_1 = (uint16_t)((r * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 100);
-    pwm_0_seq_values.channel_2 = (uint16_t)((g * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 100);
-    pwm_0_seq_values.channel_3 = (uint16_t)((b * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 100); 
+    pwm_0_seq_values.channel_0 = status_duty;
 }
 
-static void update_pwm(void)
+static void update_rgb_pwm(void)
 {
     uint32_t r, g, b;
     
-    hsv_to_rgb(&r, &g, &b);   
-    set_color_to_channels(r, g, b);
+    hsv_to_rgb(&led_color_context.new_color, &r, &g, &b);   
+
+    pwm_0_seq_values.channel_1 = (uint16_t)((r * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 100);
+    pwm_0_seq_values.channel_2 = (uint16_t)((g * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 100);
+    pwm_0_seq_values.channel_3 = (uint16_t)((b * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 100);
 }
 
-static void smooth_value_cycle(volatile void* value_ptr,
+static void smooth_value_cycle(void* value_ptr,
                                bool is_uint16,
-                               volatile bool* phase_down,
+                               bool* phase_down,
                                uint16_t step,
                                uint16_t top_value)
 {   
@@ -304,7 +295,7 @@ static void smooth_value_cycle(volatile void* value_ptr,
         goto smooth_value_cycle_end;
     }
     
-    uint32_t value = is_uint16 ? *(volatile uint16_t*)value_ptr : *(volatile uint8_t*)value_ptr;
+    uint32_t value = is_uint16 ? *(uint16_t*)value_ptr : *(uint8_t*)value_ptr;
     
     if (*phase_down)
     {
@@ -319,20 +310,20 @@ static void smooth_value_cycle(volatile void* value_ptr,
 
     if (is_uint16)
     {
-        *(volatile uint16_t*)value_ptr = (uint16_t)value;
+        *(uint16_t*)value_ptr = (uint16_t)value;
     }
     else
     {
-        *(volatile uint8_t*)value_ptr = (uint8_t)value;
+        *(uint8_t*)value_ptr = (uint8_t)value;
     }
 
 smooth_value_cycle_end:
     return;
 }
 
-static bool is_color_diff(hsv_color_t current, hsv_color_t new)
+static void pwm_0_tick_handler(void * p_context)
 {
-    return (current.hue != new.hue) || (current.sat != new.sat) || (current.val != new.val);
+    led_color_context.tick_event = true;
 }
 
 void esl_pwm_led_config(hsv_color_t start_color, led_save_color_callback_t save_color)
@@ -351,7 +342,7 @@ void esl_pwm_led_config(hsv_color_t start_color, led_save_color_callback_t save_
     led_color_context.current_color = start_color;
     led_color_context.new_color = start_color;
 
-    update_pwm();
+    update_rgb_pwm();
     
     nrfx_pwm_simple_playback(&pwm_0, &seq_0, 1, NRFX_PWM_FLAG_LOOP);
 }
@@ -449,7 +440,7 @@ rgb_to_hsv_end:
 void rgb_from_cli(uint32_t r, uint32_t g, uint32_t b)
 {
     rgb_to_hsv(r, g, b);
-    update_pwm();
+    update_rgb_pwm();
 }
 
 void hsv_from_cli(uint16_t h, uint8_t s, uint8_t v)
@@ -457,6 +448,6 @@ void hsv_from_cli(uint16_t h, uint8_t s, uint8_t v)
     led_color_context.new_color.hue = h;
     led_color_context.new_color.sat = s;
     led_color_context.new_color.val = v;
-    update_pwm();
+    update_rgb_pwm();
 }
 #endif

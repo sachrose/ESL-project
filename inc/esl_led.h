@@ -52,20 +52,19 @@ typedef struct
     bool val;
 } led_phase_t;
 
-typedef void (*led_state_handler_t)(led_event_t event);
 typedef void (*led_save_color_callback_t)(hsv_color_t new_color);
 
 typedef struct
 {
     led_save_color_callback_t save_color_callback;
-    volatile led_state_t state;
-    volatile led_event_t event;
+    led_state_t state;
+    hsv_color_t current_color;
+    hsv_color_t new_color;
+    led_phase_t phase;
+    uint16_t status_duty;
     volatile led_event_t btn_event;
-    volatile hsv_color_t current_color;
-    volatile hsv_color_t new_color;
-    volatile led_phase_t phase_down;
-    volatile uint16_t status_duty;
     volatile bool tick_event;
+    bool is_editing;
 } led_color_context_t;
 
 void esl_led_pwm_process(void);
