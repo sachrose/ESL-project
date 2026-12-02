@@ -81,13 +81,13 @@ void start_editing(void);
 void stop_editing(void);
 
 #if ESTC_USB_CLI_ENABLED
-hsv_color_t* request_hsv_from_cli(void);
+hsv_color_t* hsv_from_cli_request(void);
 
-rgb_color_t* request_rgb_from_cli(void);
+rgb_color_t* rgb_from_cli_request(void);
 
-void rgb_from_cli(rgb_color_t* color);
+void rgb_from_cli_set(rgb_color_t* color);
 
-void hsv_from_cli(hsv_color_t* color);
+void hsv_from_cli_set(hsv_color_t* color);
 
 #endif
 

@@ -436,24 +436,24 @@ rgb_to_hsv_end:
     return;
 }
 
-hsv_color_t* request_hsv_from_cli(void)
+hsv_color_t* hsv_from_cli_request(void)
 {
     return &led_color_context.new_color;
 }
 
-rgb_color_t* request_rgb_from_cli(void)
+rgb_color_t* rgb_from_cli_request(void)
 {
     hsv_to_rgb(&led_color_context.new_color, &led_color_context.rgb_color);
     return &led_color_context.rgb_color;
 }
 
-void rgb_from_cli(rgb_color_t* color)
+void rgb_from_cli_set(rgb_color_t* color)
 {
     rgb_to_hsv(color);
     update_rgb_pwm();
 }
 
-void hsv_from_cli(hsv_color_t* color)
+void hsv_from_cli_set(hsv_color_t* color)
 {
     led_color_context.new_color.hue = color->hue;
     led_color_context.new_color.sat = color->sat;

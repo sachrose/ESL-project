@@ -7,7 +7,11 @@
 
 static const uint16_t esl_device_id[ESL_LEDS_NUMBER] = ESL_DEVICE_ID;
 
-#if ESTC_USB_CLI_ENABLED
+#if 1//ESTC_USB_CLI_ENABLED
+static bool is_valid_color(char** numbers, bool rgb_format);
+
+
+
 static void cli_init(void);
 static void usb_ev_handler(app_usbd_class_inst_t const * p_inst, app_usbd_cdc_acm_user_event_t event);
 
@@ -23,7 +27,7 @@ static void cmd_help_handler(char** command, uint32_t count);
 
 static void esl_cli_print(char* string);
 static void erase_input(void);
-static bool is_valid_number(char* string, uint32_t min, uint32_t max, uint32_t* out_value);
+static bool is_valid_number(char* string, uint32_t min, uint32_t max);
 
 static cli_state_handler_t cli_state_handlers[CLI_STATE_COUNT] =
 {
@@ -32,18 +36,30 @@ static cli_state_handler_t cli_state_handlers[CLI_STATE_COUNT] =
     state_execution_handler
 };
 
-static const cli_command_t commands_list[] = 
+static const cli_command_t commands_list[CMD_COUNT] = 
 {
-    {"RGB", "RGB <red> <green> <blue> - the device sets current color to specified one.", cmd_rgb_handler},
+    {"RGB", "RGB <red> <green> <blue> - the device sets current color to specified one. Use 'RGB' without specifying values to see the current ones.", cmd_rgb_handler},
     {"HSV", "HSV <hue> <saturation> <value> - the same with RGB, but color is specified in HSV.", cmd_hsv_handler},
+    {"color", "color -ar <r> <g> <b> <color_name> | -ah <h> <s> <v> <color_name> | -ac <color_name> | -d <color_name> | -a <color_name> | -l | --help - print info about supported flags", cmd_color_handler},
     {"help", "help - print information about supported commands.", cmd_help_handler}
 };
+
+static const color_flag_list[COLOR_ARGS] =
+{
+    {-ar,\tadd rgb color to the list},
+    {-ah,\tadd hsv color to the list},
+    {-ac,\tadd current color to the list},
+    {-d,\tdelete color from the list},
+    {-a,\tapply color},
+    {-l,\tdisplay the list of colors},
+    {--help\tdisplay this help message},
+}
 
 static char* cli_errors_list[CLI_ERROR_COUNT] =
 {
     [UNKNOWN] = "Error: Unknown command!\r\n",
-    [RANGE_255] = "Error: R, G, B must be numbers in range 0..255\r\n",
-    [RANGE_360] ="Error: H, S, V must be numbers in range 0..360, 0..100, 0..100\r\n",
+    [RANGE_RGB] = "Error: R, G, B must be numbers in range 0..255\r\n",
+    [RANGE_HSV] ="Error: H, S, V must be numbers in range 0..360, 0..100, 0..100\r\n",
     [OVERFLOW_BUF] = "Error: Buffer overflow!\r\n"
 };
 
@@ -301,6 +317,26 @@ static void cli_print_color_values(const char* format, uint16_t value_1, uint8_t
     }
 }
 
+static bool is_valid_color(char** numbers, bool rgb_format)
+{
+    bool result = false;
+
+    if (rgb_format)
+    {
+        result = (is_valid_number(numbers[0], MIN_COLOR_VALUE, MAX_RGB) &&
+                  is_valid_number(numbers[1], MIN_COLOR_VALUE, MAX_RGB) &&
+                  is_valid_number(numbers[2], MIN_COLOR_VALUE, MAX_RGB));
+    }
+    else
+    {
+        result = (is_valid_number(numbers[0], MIN_COLOR_VALUE, MAX_HUE) &&
+                  is_valid_number(numbers[1], MIN_COLOR_VALUE, MAX_SAT) &&
+                  is_valid_number(numbers[2], MIN_COLOR_VALUE, MAX_VAL));
+    }
+    
+    return result;
+}
+
 static void cmd_rgb_handler(char** command, uint32_t count)
 {
     if (count == 1)
@@ -310,26 +346,25 @@ static void cmd_rgb_handler(char** command, uint32_t count)
         goto cmd_rgb_handler_end;
     }
     
-    if (count != COLOR_ARGS)
+    if (count != HSV_RGB_ARGS)
     {
         esl_cli_print(cli_errors_list[UNKNOWN]);
         goto cmd_rgb_handler_end;
     }
 
-    rgb_color_t rgb;
-    uint32_t r, g, b;
-    if (is_valid_number(command[1], MIN_COLOR_VALUE, MAX_RGB, &r) &&
-        is_valid_number(command[2], MIN_COLOR_VALUE, MAX_RGB, &g) &&
-        is_valid_number(command[3], MIN_COLOR_VALUE, MAX_RGB, &b))
+    if (is_valid_color(command + 1, RGB_FORMAT))
     {
-        rgb.red = r;
-        rgb.green = g;
-        rgb.blue = b;
+        rgb_color_t rgb = 
+        {
+            .red = command[1],
+            .green = command[2],
+            .blue = command[3]
+        }
         rgb_from_cli(&rgb);
     }
     else
     {
-        esl_cli_print(cli_errors_list[RANGE_255]);
+        esl_cli_print(cli_errors_list[RANGE_RGB]);
     }
 
 cmd_rgb_handler_end:
@@ -345,31 +380,124 @@ static void cmd_hsv_handler(char** command, uint32_t count)
         goto cmd_hsv_handler_end;
     }
     
-    if (count != COLOR_ARGS)
+    if (count != HSV_RGB_ARGS)
     {
         esl_cli_print(cli_errors_list[UNKNOWN]);
         goto cmd_hsv_handler_end;
     }
 
-    hsv_color_t hsv;
-    uint32_t h, s, v;
-    if (is_valid_number(command[1], MIN_COLOR_VALUE, MAX_HUE, &h) &&
-        is_valid_number(command[2], MIN_COLOR_VALUE, MAX_SAT, &s) &&
-        is_valid_number(command[3], MIN_COLOR_VALUE, MAX_VAL, &v))
+
+    if (is_valid_color(command + 1, HSV_FORMAT))
     {
-        hsv.hue = h;
-        hsv.sat = s;
-        hsv.val = v;
-        hsv_from_cli(&hsv);        
+        hsv_color_t hsv = 
+        {
+            .hue = command[1],
+            .sat = command[2],
+            .val = command[3]
+        }
+        hsv_from_cli(&hsv); 
     }
     else
     {
-        esl_cli_print(cli_errors_list[RANGE_360]);
+        esl_cli_print(cli_errors_list[RANGE_HSV]);
     } 
 
 cmd_hsv_handler_end:
     return;
 }
+
+static void cmd_color_handler(char** command, uint32_t count)
+{   
+    const char* flag, name, values;
+
+    if (count = 1)
+    {
+        esl_cli_print(cli_errors_list[UNKNOWN]);
+        esl_cli_print("Try <color> <--help> to see information about supported flags")
+        goto cmd_color_handler_end;
+    }
+
+    flag = command[1];
+    switch (count)
+    {
+    case 2:
+    {
+        if (strcmp(flag, "-l"))
+        {
+            show_color_list(); // TODO
+        }
+
+        if (strcmp(flag, "--help"))
+        {
+            for (uintr32_t i = 0; i < COLOR_ARGS; i++)
+            {
+                esl_cli_print(color_flag_list[i]);
+                esl_cli_print("\r\n");
+            }
+        }
+        break;
+    }
+    case 3:
+    {
+        name = command[2];
+        cli_color_flag_handler(&flag, &name);
+        break;
+    }
+    case 6:
+    {
+        name = command[5];
+        cli_color_flag_and_values_handler(&flag, command + 2, &name)
+    }
+    
+    default:
+    {
+        esl_cli_print(cli_errors_list[UNKNOWN]);
+        break;
+    }
+    }
+   
+cmd_color_handler_end:
+    return;
+}
+
+static char* cli_color_flag_handler(const char* flag, const char* name)
+{     
+    if (strcmp(flag, "-ac") == 0)
+    {
+        hsv_color_t current_color = request_hsv_from_cli();
+        flash_add_hsv_color(current_color, name); // TODO
+    }  
+    else if (strcmp(flag, "-d") == 0)
+    {
+        delete_color_from_flash(name); // TODO
+    }
+    else if (strcmp(flag, "-a") == 0)
+    {
+        apply_color_from_flash(name); // TODO
+    }   
+}
+
+static char* cli_color_flag_and_values_handler(const char* flag, const char** values, const char* name)
+{
+    if (strcmp(flag, "-ar") == 0 && is_valid_color(values, RGB_FORMAT))
+    {
+        /* TODO: code convert to HSV and save */
+    }
+    else
+    {
+        esl_cli_print(cli_errors_list[RANGE_RGB]);
+    }
+    
+    if (strcmp(flag, "-h") && is_valid_color(values, HSV_FORMAT))
+    {
+        /* TODO: code save */
+    }
+    else
+    {
+        esl_cli_print(cli_errors_list[RANGE_HSV]);
+    }
+}
+
 
 static void cmd_help_handler(char** command, uint32_t count)
 {
@@ -420,12 +548,12 @@ static void erase_input(void)
     cli_context.cmd_buf_overflow = false;
 }
 
-static bool is_valid_number(char* string, uint32_t min, uint32_t max, uint32_t* out_value)
+static bool is_valid_number(char* string, uint32_t min, uint32_t max)
 {
     bool result = false;
     uint32_t value = 0;
 
-    if (string == NULL || out_value == NULL || string[0] == '\0' || min > max)
+    if (string == NULL || string[0] == '\0' || min > max)
     {
         goto is_valid_number_end;
     }
@@ -450,7 +578,6 @@ static bool is_valid_number(char* string, uint32_t min, uint32_t max, uint32_t* 
         goto is_valid_number_end;
     }
     
-    *out_value = value;
     result = true;
 
 is_valid_number_end:

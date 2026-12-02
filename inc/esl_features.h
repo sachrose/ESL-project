@@ -1,7 +1,7 @@
 #ifndef ESL_FEATURES_H
 #define ESL_FEATURES_H
 
-#if ESTC_USB_CLI_ENABLED
+#if 1//ESTC_USB_CLI_ENABLED
 #include "app_usbd.h"
 #include "app_usbd_serial_num.h"
 #include "app_usbd_cdc_acm.h"
@@ -17,10 +17,14 @@
 #define CMD_SIZE      16
 #define LINE_OUT_SIZE 32
 
-#define CMD_COUNT   3
-#define MAX_ARGS    8 //If commands with different numbers of args are used, the max number of them will be used here. For now, it’s just my favorite number.
-#define NO_ARGS     1
-#define COLOR_ARGS  4
+#define CMD_COUNT     4
+#define MAX_ARGS      8 //If commands with different numbers of args are used, the max number of them will be used here. For now, it’s just my favorite number.
+#define NO_ARGS       1
+#define HSV_RGB_ARGS  4
+#define COLOR_ARGS    7
+
+#define RGB_FORMAT  true
+#define HSV_FORMAT  false
 
 #define INPUT_MODE  0
 #define ESC_MODE    1
@@ -49,8 +53,8 @@ typedef enum
 typedef enum
 {
     UNKNOWN = 0,
-    RANGE_255 = 1,
-    RANGE_360 = 2,
+    RANGE_RGB = 1,
+    RANGE_HSV = 2,
     OVERFLOW_BUF = 3,
     CLI_ERROR_COUNT = 4
 } cli_error_t;
