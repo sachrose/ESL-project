@@ -20,7 +20,7 @@ static void smooth_value_cycle(void* value_ptr,
 
 static void pwm_0_tick_handler(void* p_context);
 
-#if 1//ESTC_USB_CLI_ENABLED
+#if ESTC_USB_CLI_ENABLED
 static uint8_t max_value_3(uint8_t a, uint8_t b, uint8_t c);
 static uint8_t min_value_3(uint8_t a, uint8_t b, uint8_t c);
 
@@ -382,7 +382,7 @@ void stop_editing(void)
     led_color_context.btn_event = STOP_EDITING;
 }
 
-#if 1//ESTC_USB_CLI_ENABLED
+#if ESTC_USB_CLI_ENABLED
 static uint8_t max_value_3(uint8_t a, uint8_t b, uint8_t c)
 {
     uint8_t res = (a > b) ? a : b;
