@@ -46,7 +46,7 @@
 #include "cmsis_gcc.h"
 
 int main(void)
-{    
+{ 
     hardware_init();
 
     while (true)

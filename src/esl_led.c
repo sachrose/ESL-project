@@ -11,20 +11,20 @@ static void change_mode_handler(led_state_t new_state);
 static bool is_color_diff(hsv_color_t current, hsv_color_t new);
 static void update_status_pwm(uint16_t status_duty);
 static void update_rgb_pwm(void);
-static void hsv_to_rgb(hsv_color_t* hsv, uint32_t* r, uint32_t* g, uint32_t* b);
+static void hsv_to_rgb(hsv_color_t* hsv, rgb_color_t* rgb);
 static void smooth_value_cycle(void* value_ptr,
                                bool is_uint16,
                                bool* phase_down,
                                uint16_t step,
                                uint16_t top_value);
 
-static void pwm_0_tick_handler(void * p_context);
+static void pwm_0_tick_handler(void* p_context);
 
-#if ESTC_USB_CLI_ENABLED
-static int32_t max_value_3(int32_t a, int32_t b, int32_t c);
-static int32_t min_value_3(int32_t a, int32_t b, int32_t c);
+#if 1//ESTC_USB_CLI_ENABLED
+static uint8_t max_value_3(uint8_t a, uint8_t b, uint8_t c);
+static uint8_t min_value_3(uint8_t a, uint8_t b, uint8_t c);
 
-static void rgb_to_hsv(uint32_t r, uint32_t g, uint32_t b);
+static void rgb_to_hsv(rgb_color_t* rgb);
 #endif
 
 static nrfx_pwm_t pwm_0            = NRFX_PWM_INSTANCE(0);
@@ -50,11 +50,11 @@ static char* led_state_names[LED_STATE_COUNT] =
 
 static char* led_event_names[LED_EVENT_COUNT] =
 {
-    [VIEW_COLOR]    = "Current color:",
-    [CHANGE_MODE]   = "Change mode!",
-    [START_EDITING] = "Editing!",
-    [STOP_EDITING]  = "Stop editing!",
-    [PWM_TICK]      = "PWM tick"
+    [VIEW_COLOR_ALL] = "Current color: ",
+    [CHANGE_MODE]    = "Change mode!",
+    [START_EDITING]  = "Editing!",
+    [STOP_EDITING]   = "Stop editing!",
+    [PWM_TICK]       = "PWM tick"
 };
 
 static led_color_context_t led_color_context =
@@ -79,14 +79,13 @@ static void esl_fsm_led(led_event_t event)
         goto esl_fsm_led_end;
     }
 
-    if (event == VIEW_COLOR)
+    if (event == VIEW_COLOR_ALL)
     {
-        esl_log_color(led_event_names[event],
-                      led_color_context.new_color.hue,
-                      led_color_context.new_color.sat,
-                      led_color_context.new_color.val);
+        hsv_to_rgb(&led_color_context.new_color, &led_color_context.rgb_color);
+        esl_log_color_hsv(led_event_names[event], &led_color_context.new_color);
+        esl_log_color_rgb(led_event_names[event], &led_color_context.rgb_color);
     }
-    
+
     if (event == CHANGE_MODE)
     {
         led_state_t new_state = (led_color_context.state + 1) % LED_STATE_COUNT;
@@ -156,7 +155,7 @@ static void pwm_ticks_handler(void)
             break;
         }
         default:
-            break;;
+            break;
     }
 
     update_rgb_pwm();
@@ -164,10 +163,7 @@ static void pwm_ticks_handler(void)
     log_counter++;
     if (log_counter == LOG_TICK)
     {
-        esl_log_color(led_event_names[START_EDITING],
-                        led_color_context.new_color.hue,
-                        led_color_context.new_color.sat,
-                        led_color_context.new_color.val);
+        esl_log_color_hsv(led_event_names[START_EDITING], &led_color_context.new_color);
         log_counter = 0;
     }
 
@@ -225,41 +221,46 @@ static bool is_color_diff(hsv_color_t current, hsv_color_t new)
     return (current.hue != new.hue) || (current.sat != new.sat) || (current.val != new.val);
 }
 
-static void hsv_to_rgb(hsv_color_t* hsv, uint32_t* r, uint32_t* g, uint32_t* b)
+static void hsv_to_rgb(hsv_color_t* hsv, rgb_color_t* rgb)
 {    
+    uint32_t s, v;
+    
     if (hsv->sat == MIN_COLOR_VALUE) 
     {
-        *r = *g = *b = hsv->val;
+        rgb->red = rgb->green = rgb->blue = (uint8_t)(((uint32_t)hsv->val * MAX_RGB + 50) / 100);
         goto hsv_to_rgb_end;
     }
 
     uint16_t h = hsv->hue % 360;
     uint8_t region = h / 60;
-    uint16_t remainder = h % 60;
+    uint16_t remainder = (h % 60) * MAX_RGB / 60;
+
+    s = ((uint32_t)hsv->sat * MAX_RGB + 50) / 100;
+    v = ((uint32_t)hsv->val * MAX_RGB + 50) / 100;
     
-    uint32_t p = (hsv->val * (100 - hsv->sat)) / 100;
-    uint32_t q = (hsv->val * (6000 - hsv->sat * remainder)) / 6000;
-    uint32_t t = (hsv->val * (6000 - hsv->sat * (60 - remainder))) / 6000;
+    uint8_t p = (uint8_t)((v * (MAX_RGB - s)) / MAX_RGB);
+    uint8_t q = (uint8_t)((v * (MAX_RGB - ((s * remainder) / MAX_RGB))) / MAX_RGB);
+    uint8_t t = (uint8_t)((v * (MAX_RGB - ((s * (MAX_RGB - remainder)) / MAX_RGB))) / MAX_RGB);
 
     switch (region)
     {
         case 0:  
-            *r = hsv->val; *g = t; *b = p;
+            rgb->red = v; rgb->green = t; rgb->blue = p;
             break;
         case 1:
-            *r = q; *g = hsv->val; *b = p;
+            rgb->red = q; rgb->green = v; rgb->blue = p;
             break;
         case 2:
-            *r = p; *g = hsv->val; *b = t;
+            rgb->red = p; rgb->green = v; rgb->blue = t;
             break;
         case 3:
-            *r = p; *g = q; *b = hsv->val;
+            rgb->red = p; rgb->green = q; rgb->blue = v;
             break;
         case 4:
-            *r = t; *g = p; *b = hsv->val;
+            rgb->red = t; rgb->green = p; rgb->blue = v;
             break;
         default:
-            *r = hsv->val; *g = p; *b = q;
+            rgb->red = v; rgb->green = p; rgb->blue = q;
             break;
     }
 
@@ -273,14 +274,12 @@ static void update_status_pwm(uint16_t status_duty)
 }
 
 static void update_rgb_pwm(void)
-{
-    uint32_t r, g, b;
-    
-    hsv_to_rgb(&led_color_context.new_color, &r, &g, &b);   
+{    
+    hsv_to_rgb(&led_color_context.new_color, &led_color_context.rgb_color);   
 
-    pwm_0_seq_values.channel_1 = (uint16_t)((r * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 100);
-    pwm_0_seq_values.channel_2 = (uint16_t)((g * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 100);
-    pwm_0_seq_values.channel_3 = (uint16_t)((b * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 100);
+    pwm_0_seq_values.channel_1 = (uint16_t)((led_color_context.rgb_color.red * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 255);
+    pwm_0_seq_values.channel_2 = (uint16_t)((led_color_context.rgb_color.green * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 255);
+    pwm_0_seq_values.channel_3 = (uint16_t)((led_color_context.rgb_color.blue * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 255);
 }
 
 static void smooth_value_cycle(void* value_ptr,
@@ -365,7 +364,7 @@ void esl_led_pwm_process(void)
 
 void view_current_color(void)
 {
-    led_color_context.btn_event = VIEW_COLOR;
+    led_color_context.btn_event = VIEW_COLOR_ALL;
 }
 
 void change_mode(void)
@@ -383,27 +382,27 @@ void stop_editing(void)
     led_color_context.btn_event = STOP_EDITING;
 }
 
-#if ESTC_USB_CLI_ENABLED
-static int32_t max_value_3(int32_t a, int32_t b, int32_t c)
+#if 1//ESTC_USB_CLI_ENABLED
+static uint8_t max_value_3(uint8_t a, uint8_t b, uint8_t c)
 {
-    int32_t res = (a > b) ? a : b;
+    uint8_t res = (a > b) ? a : b;
     return (res > c) ? res : c;
 }
 
-static int32_t min_value_3(int32_t a, int32_t b, int32_t c)
+static uint8_t min_value_3(uint8_t a, uint8_t b, uint8_t c)
 {
-    int32_t res = (a < b) ? a : b;
+    uint8_t res = (a < b) ? a : b;
     return (res < c) ? res : c;
 }
 
-static void rgb_to_hsv(uint32_t r, uint32_t g, uint32_t b)
+static void rgb_to_hsv(rgb_color_t* rgb)
 {
     int32_t hue = MIN_COLOR_VALUE;
-    int32_t max_val = max_value_3(r, g, b);
-    int32_t min_val = min_value_3(r, g, b);
+    int32_t max_val = (int32_t)(max_value_3(rgb->red, rgb->green, rgb->blue));
+    int32_t min_val = (int32_t)(min_value_3(rgb->red, rgb->green, rgb->blue));
     int32_t delta = max_val - min_val;
 
-    led_color_context.new_color.val = (uint8_t)((max_val * 100) / 255);
+    led_color_context.new_color.val = (uint8_t)((max_val * 100) / MAX_RGB);
 
     if (max_val == MIN_COLOR_VALUE || delta == MIN_COLOR_VALUE)
     {
@@ -414,21 +413,21 @@ static void rgb_to_hsv(uint32_t r, uint32_t g, uint32_t b)
 
     led_color_context.new_color.sat = (uint8_t)((delta * 100) / max_val);
 
-    if (max_val == r)
+    if (max_val == rgb->red)
     {
-        hue = (60 * (g - b)) / delta;
+        hue = (60 * (rgb->green - rgb->blue)) / delta;
         if (hue < MIN_COLOR_VALUE)
         {
             hue += 360;
         }
     }
-    else if (max_val == g)
+    else if (max_val == rgb->green)
     {
-        hue = 120 + (60 * (b - r)) / delta;
+        hue = 120 + (60 * (rgb->blue - rgb->red)) / delta;
     }
     else
     {
-        hue = 240 + (60 * (r - g)) / delta;
+        hue = 240 + (60 * (rgb->red - rgb->green)) / delta;
     }
 
     led_color_context.new_color.hue = (uint16_t)hue;
@@ -437,17 +436,28 @@ rgb_to_hsv_end:
     return;
 }
 
-void rgb_from_cli(uint32_t r, uint32_t g, uint32_t b)
+hsv_color_t* request_hsv_from_cli(void)
 {
-    rgb_to_hsv(r, g, b);
+    return &led_color_context.new_color;
+}
+
+rgb_color_t* request_rgb_from_cli(void)
+{
+    hsv_to_rgb(&led_color_context.new_color, &led_color_context.rgb_color);
+    return &led_color_context.rgb_color;
+}
+
+void rgb_from_cli(rgb_color_t* color)
+{
+    rgb_to_hsv(color);
     update_rgb_pwm();
 }
 
-void hsv_from_cli(uint16_t h, uint8_t s, uint8_t v)
+void hsv_from_cli(hsv_color_t* color)
 {
-    led_color_context.new_color.hue = h;
-    led_color_context.new_color.sat = s;
-    led_color_context.new_color.val = v;
+    led_color_context.new_color.hue = color->hue;
+    led_color_context.new_color.sat = color->sat;
+    led_color_context.new_color.val = color->val;
     update_rgb_pwm();
 }
 #endif

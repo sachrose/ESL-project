@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "esl_features.h"
 #include "esl_log.h"
 #include "esl_led.h"
@@ -6,7 +7,7 @@
 
 static const uint16_t esl_device_id[ESL_LEDS_NUMBER] = ESL_DEVICE_ID;
 
-#if ESTC_USB_CLI_ENABLED
+#if 1//ESTC_USB_CLI_ENABLED
 static void cli_init(void);
 static void usb_ev_handler(app_usbd_class_inst_t const * p_inst, app_usbd_cdc_acm_user_event_t event);
 
@@ -259,10 +260,10 @@ static void cli_execute_command(char* command)
     strcpy(cli_context.last_cmd, cli_context.cmd_buffer);
     
     uint32_t count = 0;
-    char *all_args[ARGS_COUNT] = {NULL};    
+    char *all_args[MAX_ARGS] = {NULL};    
     char *arg = strtok(command, " ");
         
-    while (arg != NULL && count < ARGS_COUNT)
+    while (arg != NULL)
     {
         all_args[count++] = arg;
         arg = strtok(NULL, " ");
@@ -288,20 +289,43 @@ cli_execute_command_end:
     return;
 }
 
+static void cli_print_color_values(const char* format, uint16_t value_1, uint8_t value_2, uint8_t value_3)
+{
+    static char tx_buf[LINE_OUT_SIZE];
+
+    uint32_t line = snprintf(tx_buf, sizeof(tx_buf), "%s: [%d %d %d]\r\n", format, value_1, value_2, value_3);
+    
+    if (line > 0)
+    {
+        esl_cli_print(tx_buf);
+    }
+}
+
 static void cmd_rgb_handler(char** command, uint32_t count)
 {
-    if (count != 4)
+    if (count == 1)
+    {
+        rgb_color_t* color = request_rgb_from_cli();
+        cli_print_color_values("RGB", (uint16_t)color->red, color->green, color->blue);
+        goto cmd_rgb_handler_end;
+    }
+    
+    if (count != COLOR_ARGS)
     {
         esl_cli_print(cli_errors_list[UNKNOWN]);
         goto cmd_rgb_handler_end;
     }
 
+    rgb_color_t rgb;
     uint32_t r, g, b;
     if (is_valid_number(command[1], MIN_COLOR_VALUE, MAX_RGB, &r) &&
         is_valid_number(command[2], MIN_COLOR_VALUE, MAX_RGB, &g) &&
         is_valid_number(command[3], MIN_COLOR_VALUE, MAX_RGB, &b))
     {
-        rgb_from_cli(r, g, b);
+        rgb.red = r;
+        rgb.green = g;
+        rgb.blue = b;
+        rgb_from_cli(&rgb);
     }
     else
     {
@@ -314,18 +338,29 @@ cmd_rgb_handler_end:
 
 static void cmd_hsv_handler(char** command, uint32_t count)
 {
-    if (count != 4)
+    if (count == 1)
+    {
+        hsv_color_t* color = request_hsv_from_cli();
+        cli_print_color_values("HSV", color->hue, color->sat, color->val);
+        goto cmd_hsv_handler_end;
+    }
+    
+    if (count != COLOR_ARGS)
     {
         esl_cli_print(cli_errors_list[UNKNOWN]);
         goto cmd_hsv_handler_end;
     }
 
+    hsv_color_t hsv;
     uint32_t h, s, v;
     if (is_valid_number(command[1], MIN_COLOR_VALUE, MAX_HUE, &h) &&
         is_valid_number(command[2], MIN_COLOR_VALUE, MAX_SAT, &s) &&
         is_valid_number(command[3], MIN_COLOR_VALUE, MAX_VAL, &v))
     {
-        hsv_from_cli((uint16_t)h, (uint8_t)s, (uint8_t)v);        
+        hsv.hue = h;
+        hsv.sat = s;
+        hsv.val = v;
+        hsv_from_cli(&hsv);        
     }
     else
     {

@@ -1,7 +1,7 @@
 #ifndef ESL_FEATURES_H
 #define ESL_FEATURES_H
 
-#if ESTC_USB_CLI_ENABLED
+#if 1 //ESTC_USB_CLI_ENABLED
 #include "app_usbd.h"
 #include "app_usbd_serial_num.h"
 #include "app_usbd_cdc_acm.h"
@@ -13,19 +13,21 @@
 #define CDC_ACM_DATA_EPIN       NRF_DRV_USBD_EPIN4
 #define CDC_ACM_DATA_EPOUT      NRF_DRV_USBD_EPOUT4
 
-#define READ_SIZE    1
-#define CMD_SIZE     16
-#define HISTORY_SIZE 5
+#define READ_SIZE     1
+#define CMD_SIZE      16
+#define LINE_OUT_SIZE 32
 
 #define CMD_COUNT   3
-#define ARGS_COUNT  4
+#define MAX_ARGS    8 //If commands with different numbers of args are used, the max number of them will be used here. For now, it’s just my favorite number.
+#define NO_ARGS     1
+#define COLOR_ARGS  4
 
 #define INPUT_MODE  0
 #define ESC_MODE    1
 #define ARROW_MODE  2
 
 #define CLEAR_LINE_SEQ      "\r\x1B[2K"
-#define CLEAR_LINE_SEQ_LEN  (sizeof(CLEAR_LINE_SEQ) - 1) // ровно 5 байт без '\0'
+#define CLEAR_LINE_SEQ_LEN  (sizeof(CLEAR_LINE_SEQ) - 1) //5 bytes without '\0'
 
 
 typedef enum

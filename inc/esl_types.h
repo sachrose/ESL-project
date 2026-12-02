@@ -13,6 +13,13 @@
 
 typedef struct
 {
+    uint8_t red;
+    uint8_t green;
+    uint8_t blue;
+} rgb_color_t;
+
+typedef struct
+{
     uint16_t hue;
     uint8_t  sat;
     uint8_t  val;

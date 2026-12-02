@@ -22,7 +22,12 @@ void esl_log_info(char* string)
     ESL_LOG_INFO("%s", string);
 }
 
-void esl_log_color(char* mode_name, uint16_t h, uint8_t s, uint8_t v)
+void esl_log_color_hsv(char* event, hsv_color_t* color)
 {
-    ESL_LOG_INFO("%s H = %d, S = %d, V = %d", mode_name, h, s, v);
+    ESL_LOG_INFO("%s %s [%d %d %d]", event, "HSV: ", color->hue, color->sat, color->val);
+}
+
+void esl_log_color_rgb(char* event, rgb_color_t* color)
+{
+    ESL_LOG_INFO("%s %s [%d %d %d]", event, "RGB: ", color->red, color->green, color->blue);
 }

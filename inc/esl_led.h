@@ -36,12 +36,12 @@ typedef enum
 
 typedef enum
 {
-    VIEW_COLOR = 0,
-    CHANGE_MODE = 1,
-    START_EDITING = 2,
-    STOP_EDITING = 3,
-    PWM_TICK = 4,
-    LED_EVENT_COUNT = 5
+    VIEW_COLOR_ALL = 0,
+    CHANGE_MODE,
+    START_EDITING,
+    STOP_EDITING,
+    PWM_TICK,
+    LED_EVENT_COUNT
 } led_event_t;
 
 typedef struct
@@ -60,6 +60,7 @@ typedef struct
     led_state_t state;
     hsv_color_t current_color;
     hsv_color_t new_color;
+    rgb_color_t rgb_color;
     led_phase_t phase;
     uint16_t status_duty;
     volatile led_event_t btn_event;
@@ -80,9 +81,14 @@ void start_editing(void);
 void stop_editing(void);
 
 #if ESTC_USB_CLI_ENABLED
-void rgb_from_cli(uint32_t r, uint32_t g, uint32_t b);
+hsv_color_t* request_hsv_from_cli(void);
 
-void hsv_from_cli(uint16_t h, uint8_t s, uint8_t v);
+rgb_color_t* request_rgb_from_cli(void);
+
+void rgb_from_cli(rgb_color_t* color);
+
+void hsv_from_cli(hsv_color_t* color);
+
 #endif
 
 #endif

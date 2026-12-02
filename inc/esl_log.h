@@ -1,6 +1,7 @@
 #ifndef ESL_LOG_H
 #define ESL_LOG_H
 
+#include "esl_types.h"
 #include "nrf_log.h"
 #include "nrf_log_internal.h"
 
@@ -17,6 +18,8 @@ void esl_log_process(void);
 
 void esl_log_info(char* string);
 
-void esl_log_color(char* mode_name, uint16_t h, uint8_t s, uint8_t v);
+void esl_log_color_hsv(char* event, hsv_color_t* color);
+
+void esl_log_color_rgb(char* event, rgb_color_t* color);
 
 #endif
