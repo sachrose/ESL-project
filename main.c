@@ -40,25 +40,33 @@
 
 #include <stdbool.h>
 #include "nrf_gpio.h"
+#include "esl_led.h"
+#include "esl_log.h"
 #include "esl_features.h"
-#include "nrf_log_backend_usb.h"
-#include "nrf_log.h"
-#include "nrf_log_ctrl.h"
 #include "cmsis_gcc.h"
 
 int main(void)
-{    
+{ 
     hardware_init();
 
-    NRF_LOG_INFO("Starting up the project");
     while (true)
     {
-        __WFE();
-
         __SEV();
         __WFE();
+        
+#if ESTC_USB_CLI_ENABLED
+        while (app_usbd_event_queue_process())
+        {
+            /* Nothing to do */
+        }
+
+        esl_cli_process();
+#endif
     
-        LOG_BACKEND_USB_PROCESS();
-        NRF_LOG_PROCESS();
+        esl_led_pwm_process();
+        esl_log_process();
+
+        __WFE();
     }
 }  
+

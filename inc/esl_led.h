@@ -6,7 +6,6 @@
 #include "nrf_gpio.h"
 #include "app_timer.h"
 
-#define ESL_DEVICE_ID       {6, 6, 1, 3}
 #define ESL_LEDS_NUMBER     4
 
 #define LED1_G  NRF_GPIO_PIN_MAP(0,6)
@@ -37,11 +36,12 @@ typedef enum
 
 typedef enum
 {
-    CHANGE_MODE = 0,
-    START_EDITING = 1,
-    STOP_EDITING = 2,
-    PWM_TICK = 3,
-    LED_EVENT_COUNT = 4
+    VIEW_COLOR_ALL = 0,
+    CHANGE_MODE,
+    START_EDITING,
+    STOP_EDITING,
+    PWM_TICK,
+    LED_EVENT_COUNT
 } led_event_t;
 
 typedef struct
@@ -52,26 +52,43 @@ typedef struct
     bool val;
 } led_phase_t;
 
-typedef void (*led_state_handler_t)(led_event_t event);
 typedef void (*led_save_color_callback_t)(hsv_color_t new_color);
 
 typedef struct
 {
     led_save_color_callback_t save_color_callback;
-    volatile led_state_t state;
-    volatile led_event_t event;
-    volatile hsv_color_t current_color;
-    volatile hsv_color_t new_color;
-    volatile led_phase_t phase_down;
-    volatile uint16_t status_duty;
+    led_state_t state;
+    hsv_color_t current_color;
+    hsv_color_t new_color;
+    rgb_color_t rgb_color;
+    led_phase_t phase;
+    uint16_t status_duty;
+    volatile led_event_t btn_event;
+    volatile bool tick_event;
+    bool is_editing;
 } led_color_context_t;
 
+void esl_led_pwm_process(void);
+
 void esl_pwm_led_config(hsv_color_t start_color, led_save_color_callback_t save_color);
+
+void view_current_color(void);
 
 void change_mode(void);
 
 void start_editing(void);
 
 void stop_editing(void);
+
+#if ESTC_USB_CLI_ENABLED
+hsv_color_t* request_hsv_from_cli(void);
+
+rgb_color_t* request_rgb_from_cli(void);
+
+void rgb_from_cli(rgb_color_t* color);
+
+void hsv_from_cli(hsv_color_t* color);
+
+#endif
 
 #endif
