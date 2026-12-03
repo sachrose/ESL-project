@@ -2,6 +2,7 @@
 #define ESL_FEATURES_H
 
 #if ESTC_USB_CLI_ENABLED
+#include "esl_led.h"
 #include "app_usbd.h"
 #include "app_usbd_serial_num.h"
 #include "app_usbd_cdc_acm.h"
@@ -14,7 +15,7 @@
 #define CDC_ACM_DATA_EPOUT      NRF_DRV_USBD_EPOUT4
 
 #define READ_SIZE     1
-#define CMD_SIZE      16
+#define CMD_SIZE      32
 #define LINE_OUT_SIZE 32
 
 #define CMD_COUNT      4
@@ -30,6 +31,9 @@
 #define CLEAR_LINE_SEQ      "\r\x1B[2K"
 #define CLEAR_LINE_SEQ_LEN  (sizeof(CLEAR_LINE_SEQ) - 1)
 
+#define PARSE_COLOUR(string, out_ptr) _Generic((out_ptr),\
+        rgb_colour_t*: parse_colour((string), true, (out_ptr)), \
+        hsv_colour_t*: parse_colour((string), false, (out_ptr)))
 
 typedef enum
 {
@@ -50,10 +54,12 @@ typedef enum
 typedef enum
 {
     UNKNOWN = 0,
-    RANGE_RGB = 1,
-    RANGE_HSV = 2,
-    OVERFLOW_BUF = 3,
-    CLI_ERROR_COUNT = 4
+    RANGE_RGB,
+    RANGE_HSV,
+    OVERFLOW,
+    NO_EMPTY_SPACE,
+    NOT_FOUND,
+    CLI_ERROR_COUNT
 } cli_error_t;
 
 typedef struct
@@ -82,7 +88,5 @@ void esl_cli_process(void);
 #endif
 
 void hardware_init(void);
-
-
 
 #endif

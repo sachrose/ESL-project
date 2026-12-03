@@ -85,9 +85,9 @@ rgb_colour_t hsv_to_rgb(hsv_colour_t* hsv);
 #if ESTC_USB_CLI_ENABLED
 hsv_colour_t rgb_to_hsv(rgb_colour_t* rgb);
 
-hsv_colour_t* hsv_from_cli_request(void);
+hsv_colour_t current_hsv_from_cli_request(void);
 
-rgb_colour_t* rgb_from_cli_request(void);
+rgb_colour_t current_rgb_from_cli_request(void);
 
 void rgb_from_cli_set(rgb_colour_t* colour);
 

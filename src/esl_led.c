@@ -435,15 +435,15 @@ rgb_to_hsv_end:
     return out_colour;
 }
 
-hsv_colour_t* current_hsv_from_cli_request(void)
+hsv_colour_t current_hsv_from_cli_request(void)
 {
-    return &led_colour_context.new_colour;
+    return led_colour_context.new_colour;
 }
 
-rgb_colour_t* current_rgb_from_cli_request(void)
+rgb_colour_t current_rgb_from_cli_request(void)
 {
     led_colour_context.rgb_colour = hsv_to_rgb(&led_colour_context.new_colour);
-    return &led_colour_context.rgb_colour;
+    return led_colour_context.rgb_colour;
 }
 
 void rgb_from_cli_set(rgb_colour_t* colour)
@@ -454,7 +454,7 @@ void rgb_from_cli_set(rgb_colour_t* colour)
 
 void hsv_from_cli_set(hsv_colour_t* colour)
 {
-    led_colour_context.new_colour = colour;
+    led_colour_context.new_colour = *colour;
     update_rgb_pwm();
 }
 #endif

@@ -1,16 +1,21 @@
 #include <stdio.h>
 #include "esl_features.h"
 #include "esl_log.h"
-#include "esl_led.h"
 #include "esl_button.h"
 #include "esl_eeprom.h"
 
 static const uint16_t esl_device_id[ESL_LEDS_NUMBER] = ESL_DEVICE_ID;
 
 #if ESTC_USB_CLI_ENABLED
-static bool is_valid_colour(char** numbers, bool rgb_format);
+static user_colour_t user_colors[USER_COLOUR_COUNT];
 
+static bool parse_colour(char* const* numbers, bool is_rgb, void* out_ptr);
+static bool parse_number(char* string, uint32_t min, uint32_t max, uint32_t* out_value);
 
+static void cmd_colour_handler(char** command, uint32_t count);
+static void cli_colour_flag_handler(char* flag, char* name);
+static void cli_colour_flag_and_values_handler(char* flag, char** values, char* name);
+static void save_colour_from_cli(hsv_colour_t colour, char* name);
 
 static void cli_init(void);
 static void usb_ev_handler(app_usbd_class_inst_t const * p_inst, app_usbd_cdc_acm_user_event_t event);
@@ -27,7 +32,6 @@ static void cmd_help_handler(char** command, uint32_t count);
 
 static void esl_cli_print(char* string);
 static void erase_input(void);
-static bool is_valid_number(char* string, uint32_t min, uint32_t max);
 
 static cli_state_handler_t cli_state_handlers[CLI_STATE_COUNT] =
 {
@@ -38,29 +42,31 @@ static cli_state_handler_t cli_state_handlers[CLI_STATE_COUNT] =
 
 static const cli_command_t commands_list[CMD_COUNT] = 
 {
-    {"RGB", "RGB <red> <green> <blue> - the device sets current colour to specified one. Use 'RGB' without specifying values to see the current ones.", cmd_rgb_handler},
-    {"HSV", "HSV <hue> <saturation> <value> - the same with RGB, but colour is specified in HSV.", cmd_hsv_handler},
-    {"colour", "colour -ar <r> <g> <b> <colour_name> | -ah <h> <s> <v> <colour_name> | -ac <colour_name> | -d <colour_name> | -a <colour_name> | -l | --help - print info about supported flags", cmd_colour_handler},
-    {"help", "help - print information about supported commands.", cmd_help_handler}
+    {"RGB", "RGB <red> <green> <blue> - the device sets current colour to specified one. Use 'RGB' without specifying values to see the current ones.\r\n", cmd_rgb_handler},
+    {"HSV", "HSV <hue> <saturation> <value> - the same with RGB, but colour is specified in HSV.\r\n", cmd_hsv_handler},
+    {"colour", "colour -ar <r> <g> <b> <colour_name> | -ah <h> <s> <v> <colour_name> | -ac <colour_name> | -d <colour_name> | -a <colour_name> | -l | --help - print info about supported flags.\r\n", cmd_colour_handler},
+    {"help", "help - print information about supported commands.\r\n", cmd_help_handler}
 };
 
-static const colour_flag_list[COLOUR_ARGS] =
+static char* colour_flag_list[COLOUR_ARGS] =
 {
-    {-ar,\tadd rgb colour to the list},
-    {-ah,\tadd hsv colour to the list},
-    {-ac,\tadd current colour to the list},
-    {-d,\tdelete colour from the list},
-    {-a,\tapply colour},
-    {-l,\tdisplay the list of colors},
-    {--help\tdisplay this help message},
-}
+    "-ar,\tadd rgb colour to the list\r\n",
+    "-ah,\tadd hsv colour to the list\r\n",
+    "-ac,\tadd current colour to the list\r\n",
+    "-d,\tdelete colour from the list\r\n",
+    "-a,\tapply colour\r\n",
+    "-l,\tdisplay the list of colors\r\n",
+    "--help\tdisplay this help message\r\n",
+};
 
 static char* cli_errors_list[CLI_ERROR_COUNT] =
 {
     [UNKNOWN] = "Error: Unknown command!\r\n",
     [RANGE_RGB] = "Error: R, G, B must be numbers in range 0..255\r\n",
     [RANGE_HSV] ="Error: H, S, V must be numbers in range 0..360, 0..100, 0..100\r\n",
-    [OVERFLOW_BUF] = "Error: Buffer overflow!\r\n"
+    [OVERFLOW] = "Error: Input is too long.\r\n",
+    [NO_EMPTY_SPACE] = "Error: No empty space. Use 'colour -l' and 'colour -d <name>'\r\n",
+    [NOT_FOUND] = "Error: Colour not found\r\n"
 };
 
 static cli_context_t cli_context =
@@ -257,7 +263,7 @@ static void state_execution_handler(cli_event_t event)
     {
         if (cli_context.cmd_buf_overflow)
         {
-            esl_cli_print(cli_errors_list[OVERFLOW_BUF]);
+            esl_cli_print(cli_errors_list[OVERFLOW]);
             cli_context.cmd_buf_idx = 0;
             cli_context.cmd_buf_overflow = false;
         }
@@ -305,7 +311,7 @@ cli_execute_command_end:
     return;
 }
 
-static void cli_print_colour_values(const char* format, uint16_t value_1, uint8_t value_2, uint8_t value_3)
+static void cli_print_colour_values(char* format, uint16_t value_1, uint8_t value_2, uint8_t value_3)
 {
     static char tx_buf[LINE_OUT_SIZE];
 
@@ -317,32 +323,14 @@ static void cli_print_colour_values(const char* format, uint16_t value_1, uint8_
     }
 }
 
-static bool is_valid_colour(char** numbers, bool rgb_format)
-{
-    bool result = false;
-
-    if (rgb_format)
-    {
-        result = (is_valid_number(numbers[0], MIN_COLOUR_VALUE, MAX_RGB) &&
-                  is_valid_number(numbers[1], MIN_COLOUR_VALUE, MAX_RGB) &&
-                  is_valid_number(numbers[2], MIN_COLOUR_VALUE, MAX_RGB));
-    }
-    else
-    {
-        result = (is_valid_number(numbers[0], MIN_COLOUR_VALUE, MAX_HUE) &&
-                  is_valid_number(numbers[1], MIN_COLOUR_VALUE, MAX_SAT) &&
-                  is_valid_number(numbers[2], MIN_COLOUR_VALUE, MAX_VAL));
-    }
-    
-    return result;
-}
-
 static void cmd_rgb_handler(char** command, uint32_t count)
 {
+    rgb_colour_t rgb;
+    
     if (count == 1)
     {
-        rgb_colour_t* colour = request_rgb_from_cli();
-        cli_print_colour_values("RGB", (uint16_t)colour->red, colour->green, colour->blue);
+        rgb = current_rgb_from_cli_request();
+        cli_print_colour_values("RGB", (uint16_t)rgb.red, rgb.green, rgb.blue);
         goto cmd_rgb_handler_end;
     }
     
@@ -352,15 +340,9 @@ static void cmd_rgb_handler(char** command, uint32_t count)
         goto cmd_rgb_handler_end;
     }
 
-    if (is_valid_colour(command + 1, RGB_FORMAT))
+    if (PARSE_COLOUR(command + 1, &rgb))
     {
-        rgb_colour_t rgb = 
-        {
-            .red = command[1],
-            .green = command[2],
-            .blue = command[3]
-        }
-        rgb_from_cli(&rgb);
+        rgb_from_cli_set(&rgb);
     }
     else
     {
@@ -373,10 +355,12 @@ cmd_rgb_handler_end:
 
 static void cmd_hsv_handler(char** command, uint32_t count)
 {
+    hsv_colour_t hsv;
+
     if (count == 1)
     {
-        hsv_colour_t* colour = request_hsv_from_cli();
-        cli_print_colour_values("HSV", colour->hue, colour->sat, colour->val);
+        hsv = current_hsv_from_cli_request();
+        cli_print_colour_values("HSV", hsv.hue, hsv.sat, hsv.val);
         goto cmd_hsv_handler_end;
     }
     
@@ -387,15 +371,9 @@ static void cmd_hsv_handler(char** command, uint32_t count)
     }
 
 
-    if (is_valid_colour(command + 1, HSV_FORMAT))
+    if (PARSE_COLOUR(command + 1, &hsv))
     {
-        hsv_colour_t hsv = 
-        {
-            .hue = command[1],
-            .sat = command[2],
-            .val = command[3]
-        }
-        hsv_from_cli(&hsv); 
+        hsv_from_cli_set(&hsv); 
     }
     else
     {
@@ -408,12 +386,13 @@ cmd_hsv_handler_end:
 
 static void cmd_colour_handler(char** command, uint32_t count)
 {   
-    const char* flag, name, values;
+    char* flag;
+    char* name;
 
-    if (count = 1)
+    if (count == 1)
     {
         esl_cli_print(cli_errors_list[UNKNOWN]);
-        esl_cli_print("Try <colour> <--help> to see information about supported flags")
+        esl_cli_print("Try <colour --help> to see information about supported flags.\r\n");
         goto cmd_colour_handler_end;
     }
 
@@ -422,33 +401,60 @@ static void cmd_colour_handler(char** command, uint32_t count)
     {
     case 2:
     {
-        if (strcmp(flag, "-l"))
-        {
-            show_colors_list(); // TODO
-        }
+        if (strcmp(flag, "-l") == 0)
+        {    
+            bool is_empty = true;
 
-        if (strcmp(flag, "--help"))
+            for (uint32_t i = 0; i < USER_COLOUR_COUNT; i++)
+            {
+                if (user_colors[i].type == NAMED_DATA)
+                {
+                    esl_cli_print(user_colors[i].name);
+                    esl_cli_print("\r\n");
+                    is_empty = false;
+                }
+            }
+
+            if (is_empty)
+            {
+                esl_cli_print("Colour list is empty.\r\n");
+            }
+        }
+        else if (strcmp(flag, "--help") == 0)
         {
-            for (uintr32_t i = 0; i < colour_ARGS; i++)
+            for (uint32_t i = 0; i < COLOUR_ARGS; i++)
             {
                 esl_cli_print(colour_flag_list[i]);
-                esl_cli_print("\r\n");
             }
+        }
+        else
+        {
+            esl_cli_print(cli_errors_list[UNKNOWN]);
         }
         break;
     }
     case 3:
     {
-        name = command[2];
-        cli_colour_flag_handler(&flag, &name);
+        if (strlen(command[count - 1]) > USER_NAME_LEN)
+        {
+            esl_cli_print(cli_errors_list[OVERFLOW]);
+            break;
+        }
+        name = command[count - 1];
+        cli_colour_flag_handler(flag, name);
         break;
     }
     case 6:
     {
-        name = command[5];
-        cli_colour_flag_and_values_handler(&flag, command + 2, &name)
+        if (strlen(command[count - 1]) > USER_NAME_LEN)
+        {
+            esl_cli_print(cli_errors_list[OVERFLOW]);
+            break;
+        }
+        name = command[count - 1];
+        cli_colour_flag_and_values_handler(flag, command + 2, name);
+        break;
     }
-    
     default:
     {
         esl_cli_print(cli_errors_list[UNKNOWN]);
@@ -460,44 +466,104 @@ cmd_colour_handler_end:
     return;
 }
 
-static char* cli_colour_flag_handler(const char* flag, const char* name)
-{     
+static void cli_colour_flag_handler(char* flag, char* name)
+{  
     if (strcmp(flag, "-ac") == 0)
     {
-        hsv_colour_t current_colour = request_hsv_from_cli();
-        flash_add_hsv_colour(current_colour, name); // TODO
+        hsv_colour_t hsv = current_hsv_from_cli_request();
+        save_colour_from_cli(hsv, name);
     }  
     else if (strcmp(flag, "-d") == 0)
     {
-        delete_colour_from_flash(name); // TODO
+        for (uint32_t i = 0; i < USER_COLOUR_COUNT; i++)
+        {
+            if (strcmp(name, user_colors[i].name) == 0 && user_colors[i].type == NAMED_DATA)
+            {
+                user_colors[i].type = DELETED_DATA;
+                esl_cli_print("Colour deleted!\r\n");
+                goto cli_colour_flag_handler_end;
+            }
+        }
+        esl_cli_print(cli_errors_list[NOT_FOUND]);
     }
     else if (strcmp(flag, "-a") == 0)
     {
-        apply_colour_from_flash(name); // TODO
+        for (uint32_t i = 0; i < USER_COLOUR_COUNT; i++)
+        {
+            if (strcmp(name, user_colors[i].name) == 0 && user_colors[i].type == NAMED_DATA)
+            {
+                hsv_from_cli_set(&user_colors[i].colour);
+                esl_cli_print("Colour applied!\r\n");
+                goto cli_colour_flag_handler_end;
+            }
+        }
+        esl_cli_print(cli_errors_list[NOT_FOUND]);
     }   
-}
-
-static char* cli_colour_flag_and_values_handler(const char* flag, const char** values, const char* name)
-{
-    if (strcmp(flag, "-ar") == 0 && is_valid_colour(values, RGB_FORMAT))
-    {
-        /* TODO: code convert to HSV and save */
-    }
     else
     {
-        esl_cli_print(cli_errors_list[RANGE_RGB]);
+        esl_cli_print(cli_errors_list[UNKNOWN]);
     }
     
-    if (strcmp(flag, "-h") && is_valid_colour(values, HSV_FORMAT))
+
+cli_colour_flag_handler_end:
+    return;
+}
+
+static void cli_colour_flag_and_values_handler(char* flag, char** values, char* name)
+{
+    rgb_colour_t rgb;
+    hsv_colour_t hsv;
+
+    ESL_LOG_DEBUG("First value: %s", values[0]);
+
+    if (strcmp(flag, "-ar") == 0 && PARSE_COLOUR(values, &rgb))
     {
-        /* TODO: code save */
+        hsv = rgb_to_hsv(&rgb);
+        save_colour_from_cli(hsv, name);
+    }   
+    else if (strcmp(flag, "-ah") == 0 && PARSE_COLOUR(values, &hsv))
+    {
+        save_colour_from_cli(hsv, name);
     }
     else
     {
-        esl_cli_print(cli_errors_list[RANGE_HSV]);
+        esl_cli_print(cli_errors_list[UNKNOWN]);
     }
 }
 
+static void save_colour_from_cli(hsv_colour_t colour, char* name)
+{
+    if (name == NULL)
+    {
+        esl_cli_print(cli_errors_list[UNKNOWN]);
+        goto save_colour_from_cli_end;
+    }
+
+    for (uint32_t i = 0; i < USER_COLOUR_COUNT; i++)
+    {
+        if (strcmp(name, user_colors[i].name) == 0 && user_colors[i].type == NAMED_DATA)
+        {
+            esl_cli_print("Error: Colour with this name already exists!\r\n");
+            goto save_colour_from_cli_end;
+        }
+    }
+    
+    for (uint32_t i = 0; i < USER_COLOUR_COUNT; i++)
+    {
+        if (user_colors[i].type == EMPTY_DATA || user_colors[i].type == DELETED_DATA)
+        {
+            user_colors[i].type = NAMED_DATA;
+            user_colors[i].colour = colour;
+            strncpy(user_colors[i].name, name, USER_NAME_LEN - 1);
+            user_colors[i].name[USER_NAME_LEN - 1] = '\0';
+            esl_cli_print("New colour saved!\r\n");
+            goto save_colour_from_cli_end;
+        }
+    }
+    esl_cli_print(cli_errors_list[NO_EMPTY_SPACE]);
+save_colour_from_cli_end:
+    return;
+}
 
 static void cmd_help_handler(char** command, uint32_t count)
 {
@@ -511,7 +577,6 @@ static void cmd_help_handler(char** command, uint32_t count)
     for (uint32_t i = 0; i < CMD_COUNT; i++)
     {
         esl_cli_print(commands_list[i].command_description);
-        esl_cli_print("\r\n");
     }
 
 cmd_help_handler_end:
@@ -546,42 +611,6 @@ static void erase_input(void)
         cli_context.cmd_buf_idx = 0;
     }
     cli_context.cmd_buf_overflow = false;
-}
-
-static bool is_valid_number(char* string, uint32_t min, uint32_t max)
-{
-    bool result = false;
-    uint32_t value = 0;
-
-    if (string == NULL || string[0] == '\0' || min > max)
-    {
-        goto is_valid_number_end;
-    }
-    
-    for (uint32_t i = 0; string[i] != '\0'; i++)
-    {
-        if (string[i] < '0' || string[i] > '9')
-        {
-            goto is_valid_number_end;
-        }
-        
-        value = value * 10 + (uint32_t)(string[i] - '0');
-
-        if (value > max )
-        {
-            goto is_valid_number_end;
-        }      
-    }
-
-    if (value < min)
-    {
-        goto is_valid_number_end;
-    }
-    
-    result = true;
-
-is_valid_number_end:
-    return result;
 }
 
 void esl_cli_process(void)
@@ -620,4 +649,81 @@ void hardware_init(void)
     ESL_LOG_DEBUG("Init PWM - End");
 
     ESL_LOG_INFO("<hardware_init()");
+}
+
+static bool parse_number(char* string, uint32_t min, uint32_t max, uint32_t* out_value)
+{
+    bool result = false;
+    
+    if (string == NULL || string[0] == '\0' || min > max || out_value == NULL)
+    {
+        goto parse_number_end;
+    }
+
+    uint32_t value = 0;
+
+    for (uint32_t i = 0; string[i] != '\0'; i++)
+    {
+        if (string[i] < '0' || string[i] > '9')
+        {
+            goto parse_number_end;
+        }
+        
+        value = value * 10 + (uint32_t)(string[i] - '0');
+
+        if (value > max)
+        {
+            goto parse_number_end;
+        }      
+    }
+
+    if (value < min)
+    {
+        goto parse_number_end;
+    }
+
+    *out_value = value;
+    result = true;
+
+parse_number_end:
+    return result;
+}
+
+static bool parse_colour(char* const* numbers, bool is_rgb, void* out_ptr)
+{
+    bool result = false;
+
+    if (numbers == NULL || out_ptr == NULL)
+    {
+        goto parse_colour_end;
+    }
+       
+    uint32_t buf[3];
+    uint32_t max_0 = is_rgb ? MAX_RGB : MAX_HUE;
+    uint32_t max_1 = is_rgb ? MAX_RGB : MAX_SAT;
+    uint32_t max_2 = is_rgb ? MAX_RGB : MAX_VAL;
+
+    if (parse_number(numbers[0], MIN_COLOUR_VALUE, max_0, &buf[0]) &&
+        parse_number(numbers[1], MIN_COLOUR_VALUE, max_1, &buf[1]) &&
+        parse_number(numbers[2], MIN_COLOUR_VALUE, max_2, &buf[2]))
+    {
+        if (is_rgb)
+        {
+            rgb_colour_t* rgb = (rgb_colour_t*)out_ptr;
+            rgb->red   = (uint8_t)buf[0];
+            rgb->green = (uint8_t)buf[1];
+            rgb->blue  = (uint8_t)buf[2];
+        }
+        else
+        {
+            hsv_colour_t* hsv = (hsv_colour_t*)out_ptr;
+            hsv->hue = (uint16_t)buf[0];
+            hsv->sat = (uint8_t)buf[1];
+            hsv->val = (uint8_t)buf[2];
+        }
+        result = true;
+    }
+
+parse_colour_end:
+    return result;
 }

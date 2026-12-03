@@ -15,7 +15,8 @@
 #define RGB_FORMAT  true
 #define HSV_FORMAT  false
 
-#define USER_NAME_LEN    11
+#define USER_COLOUR_COUNT  10
+#define USER_NAME_LEN      11
 #endif
 
 typedef struct
@@ -25,13 +26,6 @@ typedef struct
     uint8_t blue;
 } rgb_colour_t;
 
-#if ESTC_USB_CLI_ENABLED
-typedef struct {
-    rgb_colour_t rgb;
-    uint8_t padding;
-} rgb_word_t;
-#endif
-
 typedef struct
 {
     uint16_t hue;
@@ -40,6 +34,24 @@ typedef struct
 } hsv_colour_t;
 
 typedef hsv_colour_t hsv_word_t;
+
+#if ESTC_USB_CLI_ENABLED
+typedef enum
+{
+    EMPTY_DATA   = 0xFF,
+    NAMED_DATA   = 0x01,
+    DELETED_DATA = 0x00
+} data_type_t;
+
+typedef struct
+{
+    data_type_t type;         // 1B
+    hsv_word_t colour;        // 4B
+    char name[USER_NAME_LEN]; // 11B
+} user_colour_t;
+
+typedef user_colour_t colour_data_t;
+#endif
 
 #endif
 

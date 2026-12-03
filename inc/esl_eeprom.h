@@ -12,31 +12,17 @@
 #define APP_DATA_END_ADDR       ((APP_DATA_START_ADDR) + (APP_DATA_AREA_SIZE))      // 0xE0000 (BOOTLOADER_START_ADDR)
 
 #if ESTC_USB_CLI_ENABLED
-typedef enum
-{
-    EMPTY       = 0xFF,
-    CURRENT_HSV = 0x01,
-    USER_HSV    = 0x02,
-    USER_RGB    = 0x03,
-    DELETED     = 0x00
-} record_type_t;
-
-typedef union
-{
-    hsv_word_t hsv;
-    rgb_word_t rgb;
-} colour_word_t;
-
-typedef struct
-{
-    uint8_t       type;                // 1B
-    colour_word_t color;               // 4B
-    char          name[USER_NAME_LEN]; // 11B
-} record_packed_t;
+#define FLASH_RECORD_SIZE 16
 #endif
 
 void state_read_handler(hsv_word_t* hsv_word);
 
 void state_write_handler(hsv_word_t hsv_word);
+
+#if ESTC_USB_CLI_ENABLED
+void save_from_cli(colour_data_t data);
+
+void read_from_cli(colour_data_t data);
+#endif
 
 #endif
