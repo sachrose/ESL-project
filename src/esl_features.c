@@ -7,8 +7,8 @@
 
 static const uint16_t esl_device_id[ESL_LEDS_NUMBER] = ESL_DEVICE_ID;
 
-#if 1//ESTC_USB_CLI_ENABLED
-static bool is_valid_color(char** numbers, bool rgb_format);
+#if ESTC_USB_CLI_ENABLED
+static bool is_valid_colour(char** numbers, bool rgb_format);
 
 
 
@@ -38,19 +38,19 @@ static cli_state_handler_t cli_state_handlers[CLI_STATE_COUNT] =
 
 static const cli_command_t commands_list[CMD_COUNT] = 
 {
-    {"RGB", "RGB <red> <green> <blue> - the device sets current color to specified one. Use 'RGB' without specifying values to see the current ones.", cmd_rgb_handler},
-    {"HSV", "HSV <hue> <saturation> <value> - the same with RGB, but color is specified in HSV.", cmd_hsv_handler},
-    {"color", "color -ar <r> <g> <b> <color_name> | -ah <h> <s> <v> <color_name> | -ac <color_name> | -d <color_name> | -a <color_name> | -l | --help - print info about supported flags", cmd_color_handler},
+    {"RGB", "RGB <red> <green> <blue> - the device sets current colour to specified one. Use 'RGB' without specifying values to see the current ones.", cmd_rgb_handler},
+    {"HSV", "HSV <hue> <saturation> <value> - the same with RGB, but colour is specified in HSV.", cmd_hsv_handler},
+    {"colour", "colour -ar <r> <g> <b> <colour_name> | -ah <h> <s> <v> <colour_name> | -ac <colour_name> | -d <colour_name> | -a <colour_name> | -l | --help - print info about supported flags", cmd_colour_handler},
     {"help", "help - print information about supported commands.", cmd_help_handler}
 };
 
-static const color_flag_list[COLOR_ARGS] =
+static const colour_flag_list[COLOUR_ARGS] =
 {
-    {-ar,\tadd rgb color to the list},
-    {-ah,\tadd hsv color to the list},
-    {-ac,\tadd current color to the list},
-    {-d,\tdelete color from the list},
-    {-a,\tapply color},
+    {-ar,\tadd rgb colour to the list},
+    {-ah,\tadd hsv colour to the list},
+    {-ac,\tadd current colour to the list},
+    {-d,\tdelete colour from the list},
+    {-a,\tapply colour},
     {-l,\tdisplay the list of colors},
     {--help\tdisplay this help message},
 }
@@ -305,7 +305,7 @@ cli_execute_command_end:
     return;
 }
 
-static void cli_print_color_values(const char* format, uint16_t value_1, uint8_t value_2, uint8_t value_3)
+static void cli_print_colour_values(const char* format, uint16_t value_1, uint8_t value_2, uint8_t value_3)
 {
     static char tx_buf[LINE_OUT_SIZE];
 
@@ -317,21 +317,21 @@ static void cli_print_color_values(const char* format, uint16_t value_1, uint8_t
     }
 }
 
-static bool is_valid_color(char** numbers, bool rgb_format)
+static bool is_valid_colour(char** numbers, bool rgb_format)
 {
     bool result = false;
 
     if (rgb_format)
     {
-        result = (is_valid_number(numbers[0], MIN_COLOR_VALUE, MAX_RGB) &&
-                  is_valid_number(numbers[1], MIN_COLOR_VALUE, MAX_RGB) &&
-                  is_valid_number(numbers[2], MIN_COLOR_VALUE, MAX_RGB));
+        result = (is_valid_number(numbers[0], MIN_COLOUR_VALUE, MAX_RGB) &&
+                  is_valid_number(numbers[1], MIN_COLOUR_VALUE, MAX_RGB) &&
+                  is_valid_number(numbers[2], MIN_COLOUR_VALUE, MAX_RGB));
     }
     else
     {
-        result = (is_valid_number(numbers[0], MIN_COLOR_VALUE, MAX_HUE) &&
-                  is_valid_number(numbers[1], MIN_COLOR_VALUE, MAX_SAT) &&
-                  is_valid_number(numbers[2], MIN_COLOR_VALUE, MAX_VAL));
+        result = (is_valid_number(numbers[0], MIN_COLOUR_VALUE, MAX_HUE) &&
+                  is_valid_number(numbers[1], MIN_COLOUR_VALUE, MAX_SAT) &&
+                  is_valid_number(numbers[2], MIN_COLOUR_VALUE, MAX_VAL));
     }
     
     return result;
@@ -341,8 +341,8 @@ static void cmd_rgb_handler(char** command, uint32_t count)
 {
     if (count == 1)
     {
-        rgb_color_t* color = request_rgb_from_cli();
-        cli_print_color_values("RGB", (uint16_t)color->red, color->green, color->blue);
+        rgb_colour_t* colour = request_rgb_from_cli();
+        cli_print_colour_values("RGB", (uint16_t)colour->red, colour->green, colour->blue);
         goto cmd_rgb_handler_end;
     }
     
@@ -352,9 +352,9 @@ static void cmd_rgb_handler(char** command, uint32_t count)
         goto cmd_rgb_handler_end;
     }
 
-    if (is_valid_color(command + 1, RGB_FORMAT))
+    if (is_valid_colour(command + 1, RGB_FORMAT))
     {
-        rgb_color_t rgb = 
+        rgb_colour_t rgb = 
         {
             .red = command[1],
             .green = command[2],
@@ -375,8 +375,8 @@ static void cmd_hsv_handler(char** command, uint32_t count)
 {
     if (count == 1)
     {
-        hsv_color_t* color = request_hsv_from_cli();
-        cli_print_color_values("HSV", color->hue, color->sat, color->val);
+        hsv_colour_t* colour = request_hsv_from_cli();
+        cli_print_colour_values("HSV", colour->hue, colour->sat, colour->val);
         goto cmd_hsv_handler_end;
     }
     
@@ -387,9 +387,9 @@ static void cmd_hsv_handler(char** command, uint32_t count)
     }
 
 
-    if (is_valid_color(command + 1, HSV_FORMAT))
+    if (is_valid_colour(command + 1, HSV_FORMAT))
     {
-        hsv_color_t hsv = 
+        hsv_colour_t hsv = 
         {
             .hue = command[1],
             .sat = command[2],
@@ -406,15 +406,15 @@ cmd_hsv_handler_end:
     return;
 }
 
-static void cmd_color_handler(char** command, uint32_t count)
+static void cmd_colour_handler(char** command, uint32_t count)
 {   
     const char* flag, name, values;
 
     if (count = 1)
     {
         esl_cli_print(cli_errors_list[UNKNOWN]);
-        esl_cli_print("Try <color> <--help> to see information about supported flags")
-        goto cmd_color_handler_end;
+        esl_cli_print("Try <colour> <--help> to see information about supported flags")
+        goto cmd_colour_handler_end;
     }
 
     flag = command[1];
@@ -424,14 +424,14 @@ static void cmd_color_handler(char** command, uint32_t count)
     {
         if (strcmp(flag, "-l"))
         {
-            show_color_list(); // TODO
+            show_colors_list(); // TODO
         }
 
         if (strcmp(flag, "--help"))
         {
-            for (uintr32_t i = 0; i < COLOR_ARGS; i++)
+            for (uintr32_t i = 0; i < colour_ARGS; i++)
             {
-                esl_cli_print(color_flag_list[i]);
+                esl_cli_print(colour_flag_list[i]);
                 esl_cli_print("\r\n");
             }
         }
@@ -440,13 +440,13 @@ static void cmd_color_handler(char** command, uint32_t count)
     case 3:
     {
         name = command[2];
-        cli_color_flag_handler(&flag, &name);
+        cli_colour_flag_handler(&flag, &name);
         break;
     }
     case 6:
     {
         name = command[5];
-        cli_color_flag_and_values_handler(&flag, command + 2, &name)
+        cli_colour_flag_and_values_handler(&flag, command + 2, &name)
     }
     
     default:
@@ -456,30 +456,30 @@ static void cmd_color_handler(char** command, uint32_t count)
     }
     }
    
-cmd_color_handler_end:
+cmd_colour_handler_end:
     return;
 }
 
-static char* cli_color_flag_handler(const char* flag, const char* name)
+static char* cli_colour_flag_handler(const char* flag, const char* name)
 {     
     if (strcmp(flag, "-ac") == 0)
     {
-        hsv_color_t current_color = request_hsv_from_cli();
-        flash_add_hsv_color(current_color, name); // TODO
+        hsv_colour_t current_colour = request_hsv_from_cli();
+        flash_add_hsv_colour(current_colour, name); // TODO
     }  
     else if (strcmp(flag, "-d") == 0)
     {
-        delete_color_from_flash(name); // TODO
+        delete_colour_from_flash(name); // TODO
     }
     else if (strcmp(flag, "-a") == 0)
     {
-        apply_color_from_flash(name); // TODO
+        apply_colour_from_flash(name); // TODO
     }   
 }
 
-static char* cli_color_flag_and_values_handler(const char* flag, const char** values, const char* name)
+static char* cli_colour_flag_and_values_handler(const char* flag, const char** values, const char* name)
 {
-    if (strcmp(flag, "-ar") == 0 && is_valid_color(values, RGB_FORMAT))
+    if (strcmp(flag, "-ar") == 0 && is_valid_colour(values, RGB_FORMAT))
     {
         /* TODO: code convert to HSV and save */
     }
@@ -488,7 +488,7 @@ static char* cli_color_flag_and_values_handler(const char* flag, const char** va
         esl_cli_print(cli_errors_list[RANGE_RGB]);
     }
     
-    if (strcmp(flag, "-h") && is_valid_color(values, HSV_FORMAT))
+    if (strcmp(flag, "-h") && is_valid_colour(values, HSV_FORMAT))
     {
         /* TODO: code save */
     }
@@ -606,17 +606,17 @@ void hardware_init(void)
     app_timer_init();
     ESL_LOG_DEBUG("Init the LF clock for USB, init app timer - End");
 
-    esl_button_config(view_current_color, change_mode, start_editing, stop_editing);
+    esl_button_config(view_current_colour, change_mode, start_editing, stop_editing);
     ESL_LOG_DEBUG("Init button - End");
  
-    hsv_word_t start_color =
+    hsv_word_t start_colour =
     {
         .hue = ESL_DEFAULT_HUE(esl_device_id[2], esl_device_id[3]),
         .sat = ESL_DEFAULT_SATURATION,
         .val = ESL_DEFAULT_VALUE
     };
-    state_read_handler(&start_color);
-    esl_pwm_led_config(start_color, state_write_handler);
+    state_read_handler(&start_colour);
+    esl_pwm_led_config(start_colour, state_write_handler);
     ESL_LOG_DEBUG("Init PWM - End");
 
     ESL_LOG_INFO("<hardware_init()");

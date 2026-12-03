@@ -36,7 +36,7 @@ typedef enum
 
 typedef enum
 {
-    VIEW_COLOR_ALL = 0,
+    VIEW_COLOUR_ALL = 0,
     CHANGE_MODE,
     START_EDITING,
     STOP_EDITING,
@@ -52,27 +52,27 @@ typedef struct
     bool val;
 } led_phase_t;
 
-typedef void (*led_save_color_callback_t)(hsv_color_t new_color);
+typedef void (*led_save_colour_callback_t)(hsv_colour_t new_colour);
 
 typedef struct
 {
-    led_save_color_callback_t save_color_callback;
+    led_save_colour_callback_t save_colour_callback;
     led_state_t state;
-    hsv_color_t current_color;
-    hsv_color_t new_color;
-    rgb_color_t rgb_color;
+    hsv_colour_t current_colour;
+    hsv_colour_t new_colour;
+    rgb_colour_t rgb_colour;
     led_phase_t phase;
     uint16_t status_duty;
     volatile led_event_t btn_event;
     volatile bool tick_event;
     bool is_editing;
-} led_color_context_t;
+} led_colour_context_t;
 
 void esl_led_pwm_process(void);
 
-void esl_pwm_led_config(hsv_color_t start_color, led_save_color_callback_t save_color);
+void esl_pwm_led_config(hsv_colour_t start_colour, led_save_colour_callback_t save_colour);
 
-void view_current_color(void);
+void view_current_colour(void);
 
 void change_mode(void);
 
@@ -80,14 +80,18 @@ void start_editing(void);
 
 void stop_editing(void);
 
+rgb_colour_t hsv_to_rgb(hsv_colour_t* hsv);
+
 #if ESTC_USB_CLI_ENABLED
-hsv_color_t* hsv_from_cli_request(void);
+hsv_colour_t rgb_to_hsv(rgb_colour_t* rgb);
 
-rgb_color_t* rgb_from_cli_request(void);
+hsv_colour_t* hsv_from_cli_request(void);
 
-void rgb_from_cli_set(rgb_color_t* color);
+rgb_colour_t* rgb_from_cli_request(void);
 
-void hsv_from_cli_set(hsv_color_t* color);
+void rgb_from_cli_set(rgb_colour_t* colour);
+
+void hsv_from_cli_set(hsv_colour_t* colour);
 
 #endif
 
