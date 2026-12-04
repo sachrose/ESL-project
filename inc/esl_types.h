@@ -11,7 +11,7 @@
 #define MAX_RGB          255
 #define MIN_COLOR_VALUE 0
 
-#if 1//ESTC_USB_CLI_ENABLED
+#if ESTC_USB_CLI_ENABLED
 #define RGB_FORMAT  true
 #define HSV_FORMAT  false
 

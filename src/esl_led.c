@@ -401,7 +401,7 @@ hsv_color_t rgb_to_hsv(rgb_color_t* rgb)
     int32_t min_val = (int32_t)(min_value_3(rgb->red, rgb->green, rgb->blue));
     int32_t delta = max_val - min_val;
 
-    out_color.val = (uint8_t)((max_val * 100) / MAX_RGB);
+    out_color.val = (uint8_t)((max_val * 100 + MAX_RGB / 2) / MAX_RGB);
 
     if (max_val == MIN_COLOR_VALUE || delta == MIN_COLOR_VALUE)
     {
@@ -410,7 +410,7 @@ hsv_color_t rgb_to_hsv(rgb_color_t* rgb)
         goto rgb_to_hsv_end;
     }
 
-   out_color.sat = (uint8_t)((delta * 100) / max_val);
+   out_color.sat = (uint8_t)((delta * 100 + max_val / 2) / max_val);
 
     if (max_val == rgb->red)
     {

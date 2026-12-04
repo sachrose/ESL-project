@@ -43,7 +43,9 @@
 #include "esl_led.h"
 #include "esl_log.h"
 #include "esl_features.h"
-#include "cmsis_gcc.h"
+#include "nrf_log_ctrl.h"
+#include "nrf_pwr_mgmt.h"
+#include "app_usbd.h"
 
 int main(void)
 { 
@@ -51,8 +53,10 @@ int main(void)
 
     while (true)
     {
-        __SEV();
-        __WFE();
+        while (app_usbd_event_queue_process())
+        {
+            /* Nothing to do */
+        }  
         
 #if ESTC_USB_CLI_ENABLED
         esl_cli_process();
@@ -61,7 +65,10 @@ int main(void)
         esl_led_pwm_process();
         esl_log_process();
 
-        __WFE();
+        if (NRF_LOG_PROCESS() == false)
+        {
+            nrf_pwr_mgmt_run();
+        }
     }
 }  
 

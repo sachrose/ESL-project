@@ -1,7 +1,7 @@
 #ifndef ESL_FEATURES_H
 #define ESL_FEATURES_H
 
-#if 1//ESTC_USB_CLI_ENABLED
+#if ESTC_USB_CLI_ENABLED
 #include "esl_led.h"
 #include "app_usbd.h"
 #include "app_usbd_serial_num.h"

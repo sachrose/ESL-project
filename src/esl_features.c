@@ -2,12 +2,13 @@
 #include "nrf_cli.h"
 #include "esl_features.h"
 #include "esl_log.h"
+#include "esl_led.h"
 #include "esl_button.h"
 #include "esl_eeprom.h"
 
 static const uint16_t esl_device_id[ESL_LEDS_NUMBER] = ESL_DEVICE_ID;
 
-#if 1//ESTC_USB_CLI_ENABLED
+#if ESTC_USB_CLI_ENABLED
 static void esl_cli_init(void);
 static void usb_ev_handler(app_usbd_class_inst_t const* p_inst, app_usbd_cdc_acm_user_event_t event);
 static void esl_fsm_cli(cli_event_t event);
@@ -53,13 +54,13 @@ static const cli_command_t commands_list[CMD_COUNT] =
 
 static const cli_command_t cmd_color_flags_list[COLOR_ARGS] =
 {
-    {"-ar",    "color -ar <r> <g> <b> <color_name>\t - add rgb color to the list\r\n", cmd_color_add_rgb},
-    {"-ah",    "color -ah <h> <s> <v> <color_name>\t - add hsv color to the list\r\n", cmd_color_add_hsv},
-    {"-ac",    "color -ac <color_name>\t - add current color to the list\r\n", cmd_color_add_cur},
-    {"-d",     "color -d <color_name>\t - delete color from the list\r\n", cmd_color_del},
-    {"-a",     "color -a <color_name>\t - apply color\r\n", cmd_color_apply},
-    {"-l",     "color -l\t - display the list of colors\r\n", cmd_color_list},
-    {"--help", "color --help\t - display this help message\r\n", cmd_color_help},
+    {"-ar",    "color -ar <r> <g> <b> <color_name> - add rgb color to the list\r\n", cmd_color_add_rgb},
+    {"-ah",    "color -ah <h> <s> <v> <color_name> - add hsv color to the list\r\n", cmd_color_add_hsv},
+    {"-ac",    "color -ac <color_name> - add current color to the list\r\n", cmd_color_add_cur},
+    {"-d",     "color -d <color_name> - delete color from the list\r\n", cmd_color_del},
+    {"-a",     "color -a <color_name> - apply color\r\n", cmd_color_apply},
+    {"-l",     "color -l - display the list of colors\r\n", cmd_color_list},
+    {"--help", "color --help - display this help message\r\n", cmd_color_help},
 };
 
 static char* cli_errors_list[CLI_ERROR_COUNT] =
@@ -290,7 +291,7 @@ static void cli_execute_command(char* command)
     char *all_args[MAX_ARGS] = {NULL};    
     char *arg = strtok(command, " ");
         
-    while (arg != NULL)
+    while (arg != NULL && count < MAX_ARGS)
     {
         all_args[count++] = arg;
         arg = strtok(NULL, " ");
@@ -559,7 +560,7 @@ cmd_color_list_end:
 
 static void cmd_color_help(uint32_t argc, char **argv)
 {
-    if (argc != 1)
+    if (argc != 0)
     {
         esl_cli_print_line(cli_errors_list[UNKNOWN]);
         goto cmd_color_help_end;
