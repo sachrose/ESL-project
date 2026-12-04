@@ -22,12 +22,12 @@ void esl_log_info(char* string)
     ESL_LOG_INFO("%s", string);
 }
 
-void esl_log_colour_hsv(char* event, hsv_colour_t* colour)
+void esl_log_color_hsv(char* event, hsv_color_t* color)
 {
-    ESL_LOG_INFO("%s %s [%d %d %d]", event, "HSV: ", colour->hue, colour->sat, colour->val);
+    ESL_LOG_INFO("%s %s [%d %d %d]", event, "HSV: ", color->hue, color->sat, color->val);
 }
 
-void esl_log_colour_rgb(char* event, rgb_colour_t* colour)
+void esl_log_color_rgb(char* event, rgb_color_t* color)
 {
-    ESL_LOG_INFO("%s %s [%d %d %d]", event, "RGB: ", colour->red, colour->green, colour->blue);
+    ESL_LOG_INFO("%s %s [%d %d %d]", event, "RGB: ", color->red, color->green, color->blue);
 }

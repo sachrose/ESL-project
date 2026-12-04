@@ -20,9 +20,9 @@ void state_read_handler(hsv_word_t* hsv_word);
 void state_write_handler(hsv_word_t hsv_word);
 
 #if ESTC_USB_CLI_ENABLED
-void save_from_cli(colour_data_t data);
+void save_from_cli(color_data_t data);
 
-void read_from_cli(colour_data_t data);
+void read_from_cli(color_data_t data);
 #endif
 
 #endif

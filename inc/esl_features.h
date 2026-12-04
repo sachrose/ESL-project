@@ -1,7 +1,7 @@
 #ifndef ESL_FEATURES_H
 #define ESL_FEATURES_H
 
-#if ESTC_USB_CLI_ENABLED
+#if 1//ESTC_USB_CLI_ENABLED
 #include "esl_led.h"
 #include "app_usbd.h"
 #include "app_usbd_serial_num.h"
@@ -22,7 +22,7 @@
 #define MAX_ARGS       8 //If commands with different numbers of args are used, the max number of them will be used here. For now, it’s just my favorite number.
 #define NO_ARGS        1
 #define HSV_RGB_ARGS   4
-#define COLOUR_ARGS    7
+#define COLOR_ARGS    7
 
 #define INPUT_MODE  0
 #define ESC_MODE    1
@@ -31,9 +31,9 @@
 #define CLEAR_LINE_SEQ      "\r\x1B[2K"
 #define CLEAR_LINE_SEQ_LEN  (sizeof(CLEAR_LINE_SEQ) - 1)
 
-#define PARSE_COLOUR(string, out_ptr) _Generic((out_ptr),\
-        rgb_colour_t*: parse_colour((string), true, (out_ptr)), \
-        hsv_colour_t*: parse_colour((string), false, (out_ptr)))
+#define PARSE_COLOR(string, out_ptr) _Generic((out_ptr),\
+        rgb_color_t*: parse_color((string), true, (out_ptr)), \
+        hsv_color_t*: parse_color((string), false, (out_ptr)))
 
 typedef enum
 {
@@ -56,8 +56,8 @@ typedef enum
     UNKNOWN = 0,
     RANGE_RGB,
     RANGE_HSV,
-    OVERFLOW,
     NO_EMPTY_SPACE,
+    OVERFLOW,
     NOT_FOUND,
     CLI_ERROR_COUNT
 } cli_error_t;
@@ -79,10 +79,11 @@ typedef struct
 {
     char* command_name;
     char* command_description;
-    void (*handler)(char** command, uint32_t count);
+    void (*handler)(uint32_t argc, char **argv);
 } cli_command_t;
 
 typedef void (*cli_state_handler_t)(cli_event_t event);
+typedef void (*cmd_handler_t)(uint32_t argc, char **argv);
 
 void esl_cli_process(void);
 #endif

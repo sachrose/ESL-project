@@ -55,11 +55,6 @@ int main(void)
         __WFE();
         
 #if ESTC_USB_CLI_ENABLED
-        while (app_usbd_event_queue_process())
-        {
-            /* Nothing to do */
-        }
-
         esl_cli_process();
 #endif
     
