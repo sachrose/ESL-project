@@ -9,12 +9,9 @@
 #define MAX_SAT          100
 #define MAX_VAL          100
 #define MAX_RGB          255
-#define MIN_COLOR_VALUE 0
+#define MIN_COLOR_VALUE  0
 
 #if ESTC_USB_CLI_ENABLED
-#define RGB_FORMAT  true
-#define HSV_FORMAT  false
-
 #define USER_COLOR_COUNT  10
 #define USER_NAME_LEN     11
 #endif
@@ -35,6 +32,8 @@ typedef struct
 
 typedef hsv_color_t hsv_word_t;
 
+typedef void (*save_color_callback_t)(void* new_color, bool is_manual);
+
 #if ESTC_USB_CLI_ENABLED
 typedef enum
 {
@@ -45,13 +44,12 @@ typedef enum
 
 typedef struct
 {
-    data_type_t type;         // 1B
-    hsv_word_t color;        // 4B
-    char name[USER_NAME_LEN]; // 11B
+    char name[USER_NAME_LEN]; // 11
+    data_type_t type;         // 1
+    hsv_word_t color;         // 4
 } user_color_t;
 
 typedef user_color_t color_data_t;
 #endif
 
 #endif
-

@@ -52,11 +52,9 @@ typedef struct
     bool val;
 } led_phase_t;
 
-typedef void (*led_save_color_callback_t)(hsv_color_t new_color);
-
 typedef struct
 {
-    led_save_color_callback_t save_color_callback;
+    save_color_callback_t save_color_callback;
     led_state_t state;
     hsv_color_t current_color;
     hsv_color_t new_color;
@@ -70,7 +68,7 @@ typedef struct
 
 void esl_led_pwm_process(void);
 
-void esl_pwm_led_config(hsv_color_t start_color, led_save_color_callback_t save_color);
+void esl_pwm_led_config(hsv_color_t start_color, save_color_callback_t save_color);
 
 void view_current_color(void);
 

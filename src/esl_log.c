@@ -22,6 +22,11 @@ void esl_log_info(char* string)
     ESL_LOG_INFO("%s", string);
 }
 
+void esl_log_error(char* string)
+{
+    ESL_LOG_ERROR("%s", string);
+}
+
 void esl_log_color_hsv(char* event, hsv_color_t* color)
 {
     ESL_LOG_INFO("%s %s [%d %d %d]", event, "HSV: ", color->hue, color->sat, color->val);

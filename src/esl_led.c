@@ -193,7 +193,7 @@ static void change_mode_handler(led_state_t new_state)
 
             if (led_color_context.save_color_callback != NULL)
             {
-                led_color_context.save_color_callback(led_color_context.new_color);
+                led_color_context.save_color_callback(&led_color_context.new_color, true);
             }
 
             ESL_LOG_INFO("New color saved!");
@@ -275,7 +275,7 @@ static void pwm_0_tick_handler(void * p_context)
     led_color_context.tick_event = true;
 }
 
-void esl_pwm_led_config(hsv_color_t start_color, led_save_color_callback_t save_color)
+void esl_pwm_led_config(hsv_color_t start_color, save_color_callback_t save_color)
 {          
     pwm_0_cfg.load_mode = NRF_PWM_LOAD_INDIVIDUAL;
     pwm_0_cfg.output_pins[0] = LED1_G | NRFX_PWM_PIN_INVERTED;

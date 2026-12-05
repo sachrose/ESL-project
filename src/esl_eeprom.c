@@ -1,11 +1,74 @@
-#include <stdint.h>
 #include <string.h>
 #include "esl_log.h"
 #include "esl_eeprom.h"
 #include "nrfx_nvmc.h"
 
-static uint32_t addr_to_write = APP_DATA_START_ADDR;
+//Для старого кода вызываете: state_erase_handler(MANUAL_COLOR_START_ADDR, MANUAL_COLOR_PAGE_COUNT, &manual_color_addr_write);
+//Для нового CLI-кода вызываете: state_erase_handler(CLI_COLOR_START_ADDR, CLI_COLOR_PAGE_COUNT, &cli_color_addr_write);
+
+static uint32_t manual_color_addr_write = MANUAL_COLOR_START_ADDR;
 static hsv_word_t* last_word = NULL;
+
+
+#if ESTC_USB_CLI_ENABLED
+static uint32_t cli_color_addr_write = CLI_COLOR_START_ADDR;
+static color_data_t* user_color_cache = NULL;
+#endif
+
+static rw_info_t rw_info_get(bool is_manual)
+{
+    if (is_manual)
+    {
+        return (rw_info_t)
+        {
+            .addr_to_write = &manual_color_addr_write,
+            .start_addr    = MANUAL_COLOR_START_ADDR,
+            .end_addr      = MANUAL_COLOR_END_ADDR,
+            .words_count   = MANUAL_COLOR_WORD_COUNT,
+            .page_count    = MANUAL_COLOR_PAGE_COUNT
+        };
+    }
+    else
+    {
+        return (rw_info_t)
+        {
+            .addr_to_write = &cli_color_addr_write,
+            .start_addr    = CLI_COLOR_START_ADDR,
+            .end_addr      = CLI_COLOR_END_ADDR,
+            .words_count   = CLI_COLOR_WORD_COUNT,
+            .page_count    = CLI_COLOR_PAGE_COUNT
+        };
+    }
+}
+
+static void cache_restore(rw_info_t* info)
+{
+    if (user_color_cache == NULL)
+    {
+        goto cache_restore_end;
+    }
+
+    uint32_t step_bytes = info->words_count * APP_DATA_WORD_SIZE;
+
+    for (uint32_t i = 0; i < USER_COLOR_COUNT; i++)
+    {
+        if (user_color_cache[i].type == NAMED_DATA)
+        {
+            nrfx_nvmc_words_write(*info->addr_to_write, (const uint32_t*)&user_color_cache[i], info->words_count);
+            while (!nrfx_nvmc_write_done_check()) {}
+            *info->addr_to_write += step_bytes;
+        }
+    }
+
+cache_restore_end:
+    return;
+}
+
+static void cache_init(void* data)
+{
+    user_color_cache = (color_data_t*)data;
+    memset(data, EMPTY_DATA, sizeof(color_data_t) * USER_COLOR_COUNT);
+}
 
 static bool is_word_empty(hsv_word_t* word)
 {
@@ -17,28 +80,60 @@ static bool is_word_valid(hsv_word_t* word)
     return (word->hue <= MAX_HUE && word->sat <= MAX_SAT && word->val <= MAX_VAL);
 }
 
-static void state_erase_handler(void)
+static bool is_data_empty(color_data_t* data)
 {
-    esl_log_info("There is no empty space. Need to erase all app_data!");
-
-    for (uint32_t i = 0; i < APP_DATA_PAGE_COUNT; i++)
-    {
-        uint32_t page_addr = (APP_DATA_START_ADDR + (i * APP_DATA_PAGE_SIZE));
-        nrfx_nvmc_page_erase(page_addr);
-    }
-    addr_to_write = APP_DATA_START_ADDR;
-    last_word = NULL;
+    return (data->type == EMPTY_DATA);
 }
 
-void state_read_handler(hsv_word_t* hsv_word)
+static bool is_data_valid(color_data_t* data)
+{
+    return (data->type == NAMED_DATA || data->type == DELETED_DATA);
+}
+
+static void erase_pages(uint32_t start_addr, uint32_t page_count)
+{
+    for (uint32_t i = 0; i < page_count; i++)
+    {
+        uint32_t page_addr = start_addr + (i * APP_DATA_PAGE_SIZE);
+        nrfx_nvmc_page_erase(page_addr);
+    }
+}
+
+static void state_erase_handler(uint32_t start_addr, uint32_t page_count, uint32_t* addr_to_write)
+{
+    if ((start_addr < APP_DATA_START_ADDR) || 
+        ((start_addr + page_count * APP_DATA_PAGE_SIZE) > APP_DATA_END_ADDR) ||
+        (start_addr % APP_DATA_PAGE_SIZE != 0) ||
+        (addr_to_write == NULL))
+    {
+        esl_log_error("Invalid flash erase range!");
+        goto state_erase_handler_end;
+    }
+    
+    esl_log_info("State page is full. Erasing...");
+    erase_pages(start_addr, page_count);
+
+    *addr_to_write = start_addr;
+    
+state_erase_handler_end:
+    return;
+}
+
+void manual_read_handler(hsv_word_t* hsv_word)
 {    
-    for (uint32_t addr = APP_DATA_START_ADDR; addr < APP_DATA_END_ADDR; addr += sizeof(hsv_word_t))
+    if (hsv_word == NULL)
+    {
+        esl_log_error("NULL pointer!");
+        goto state_read_handler_end;
+    }
+        
+    for (uint32_t addr = MANUAL_COLOR_START_ADDR; addr < MANUAL_COLOR_END_ADDR; addr += APP_DATA_WORD_SIZE)
     {        
         hsv_word_t* current_addr = (hsv_word_t*)addr;
 
         if (is_word_empty(current_addr))
         {
-            addr_to_write = addr;
+            manual_color_addr_write = addr;
             break;
         }
         else if (is_word_valid(current_addr))
@@ -48,7 +143,8 @@ void state_read_handler(hsv_word_t* hsv_word)
         }
         else
         {
-            state_erase_handler();
+            state_erase_handler(MANUAL_COLOR_START_ADDR, MANUAL_COLOR_PAGE_COUNT, &manual_color_addr_write);
+            last_word = NULL;
             break;
         }
     }
@@ -58,23 +154,87 @@ void state_read_handler(hsv_word_t* hsv_word)
         *hsv_word = *last_word;
         esl_log_info("HUE was loaded from EEPROM");
     }
+
+state_read_handler_end:
+    return;
 }
 
-void state_write_handler(hsv_word_t hsv_word)
+void cli_read_handler(color_data_t* data)
 {
-    uint32_t word_to_write;
-    memcpy(&word_to_write, &hsv_word, sizeof(word_to_write));
+    if (data == NULL) return;
 
-    if (nrfx_nvmc_word_writable_check(addr_to_write, word_to_write))
+    cache_init(data);
+    cli_color_addr_write = CLI_COLOR_START_ADDR;
+
+    for (uint32_t addr = CLI_COLOR_START_ADDR; addr < CLI_COLOR_END_ADDR; addr += sizeof(color_data_t))
     {
-        nrfx_nvmc_word_write(addr_to_write, word_to_write);
-        while (!nrfx_nvmc_write_done_check()) {}
+        color_data_t* current_data = (color_data_t*)addr;
+
+        if (current_data->type == EMPTY_DATA)
+        {
+            cli_color_addr_write = addr;
+            break;
+        }
+        else if (is_cli_record_valid(current_data))
+        {
+            cli_apply_record_to_ram(current_data, data);
+        }
+        else
+        {
+            state_erase_handler(CLI_COLOR_START_ADDR, CLI_COLOR_PAGE_COUNT, &cli_color_addr_write);
+            cache_init(data);
+            break;
+        }
+
+        cli_color_addr_write = addr + sizeof(color_data_t);
+    }
+}
+
+void state_write_handler(void* data, bool is_manual)
+{   
+    if (data == NULL)
+    {
+        esl_log_error("NULL pointer!");
+        goto state_write_handler_end;
+    }
+    
+    rw_info_t write_info = rw_info_get(is_manual);
+    uint32_t step_bytes = write_info.words_count * APP_DATA_WORD_SIZE;
+
+    if (write_info.addr_to_write == NULL)
+    {
+        esl_log_error("NULL pointer!");
+        goto state_write_handler_end;
+    }
+    
+    const uint32_t words_to_write[MAX_COLOR_WORD_COUNT];
+    memcpy(words_to_write, data, step_bytes);
+
+    for (uint32_t i = 0; i < write_info.words_count; i++)
+    {
+        uint32_t check_addr = *(write_info.addr_to_write) + (i * APP_DATA_WORD_SIZE);
+        if (!nrfx_nvmc_word_writable_check(check_addr, words_to_write[i]))
+        {
+            esl_log_error("Writable check failed");
+            goto state_write_handler_end;
+        }
+    }  
+
+    nrfx_nvmc_words_write(*write_info.addr_to_write, words_to_write, write_info.words_count);
+    while (!nrfx_nvmc_write_done_check()) {}
+
+    *write_info.addr_to_write += step_bytes;
+
+    if (*write_info.addr_to_write >= write_info.end_addr)
+    {
+        state_erase_handler(write_info.start_addr, write_info.page_count, write_info.addr_to_write);
+
+        if (is_manual == false && user_color_cache != NULL)
+        {
+            cache_restore(&write_info);
+        }
     }
 
-    addr_to_write += sizeof(hsv_word_t);
-
-    if (addr_to_write >= APP_DATA_END_ADDR)
-    {
-        state_erase_handler();
-    }
+state_write_handler_end:
+    return;
 }

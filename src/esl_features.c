@@ -83,6 +83,8 @@ static cli_context_t cli_context =
     .cmd_ready = false
 };
 
+save_color_callback_t save_color_callback = NULL;
+
 APP_USBD_CDC_ACM_GLOBAL_DEF(usb_cdc_acm,
                             usb_ev_handler,
                             CDC_ACM_COMM_INTERFACE,
@@ -94,10 +96,13 @@ APP_USBD_CDC_ACM_GLOBAL_DEF(usb_cdc_acm,
 
 static user_color_t user_colors[USER_COLOR_COUNT];
 
-static void esl_cli_init(void)
+static void esl_cli_init(save_color_callback_t save_color)
 {
     app_usbd_class_inst_t const * class_cdc_acm = app_usbd_cdc_acm_class_inst_get(&usb_cdc_acm);
     app_usbd_class_append(class_cdc_acm);
+
+    save_color_callback = save_color;
+    cli_read_handler(user_colors);
 }
 
 static void usb_ev_handler(app_usbd_class_inst_t const* p_inst, app_usbd_cdc_acm_user_event_t event)
@@ -494,9 +499,13 @@ static void cmd_color_apply(uint32_t argc, char **argv)
 
     for (uint32_t i = 0; i < USER_COLOR_COUNT; i++)
     {
-        if (strcmp(argv[argc - 1], user_colors[i].name) == 0 && user_colors[i].type == NAMED_DATA)
+        if (user_colors[i].type == NAMED_DATA && strcmp(argv[argc - 1], user_colors[i].name) == 0)
         {
             hsv_set(&user_colors[i].color);
+            if (save_color_callback != NULL)
+            {
+                save_color_callback(&user_colors[i].color, true);
+            }
             esl_cli_print_line("Color applied!\r\n");
             goto cmd_color_apply_end;
         }
@@ -517,9 +526,15 @@ static void cmd_color_del(uint32_t argc, char **argv)
     
     for (uint32_t i = 0; i < USER_COLOR_COUNT; i++)
     {
-        if (strcmp(argv[argc - 1], user_colors[i].name) == 0 && user_colors[i].type == NAMED_DATA)
+        if (user_colors[i].type == NAMED_DATA && strcmp(argv[argc - 1], user_colors[i].name) == 0)
         {
             user_colors[i].type = DELETED_DATA;
+
+            if (save_color_callback != NULL)
+            {
+                save_color_callback(&user_colors[i], false);
+            }
+
             esl_cli_print_line("Color deleted!\r\n");
             goto cmd_color_del_end;
         }
@@ -583,9 +598,16 @@ static void save_color(hsv_color_t color, char* name)
         goto save_color_end;
     }
 
+    if (strlen(name) >= USER_NAME_LEN)
+    {
+        esl_cli_print_line(cli_errors_list[OVERFLOW]);
+        esl_cli_print_line("Max 10 chars!\r\n");
+        goto save_color_end;
+    }
+
     for (uint32_t i = 0; i < USER_COLOR_COUNT; i++)
     {
-        if (strcmp(name, user_colors[i].name) == 0 && user_colors[i].type == NAMED_DATA)
+        if (user_colors[i].type == NAMED_DATA && strcmp(name, user_colors[i].name) == 0)
         {
             esl_cli_print_line("Error: color with this name already exists!\r\n");
             goto save_color_end;
@@ -596,10 +618,17 @@ static void save_color(hsv_color_t color, char* name)
     {
         if (user_colors[i].type == EMPTY_DATA || user_colors[i].type == DELETED_DATA)
         {
+            memset(&user_colors[i], 0, sizeof(color_data_t));
             user_colors[i].type = NAMED_DATA;
             user_colors[i].color = color;
             strncpy(user_colors[i].name, name, USER_NAME_LEN - 1);
             user_colors[i].name[USER_NAME_LEN - 1] = '\0';
+
+            if (save_color_callback != NULL)
+            {
+                save_color_callback(&user_colors[i], false);
+            }
+
             esl_cli_print_line("New color saved!\r\n");
             goto save_color_end;
         }
@@ -745,7 +774,7 @@ void hardware_init(void)
     log_init();
 
 #if ESTC_USB_CLI_ENABLED
-    esl_cli_init();
+    esl_cli_init(state_write_handler);
 #endif  
     
     app_timer_init();
@@ -758,15 +787,6 @@ void hardware_init(void)
         .sat = ESL_DEFAULT_SATURATION,
         .val = ESL_DEFAULT_VALUE
     };
-    state_read_handler(&start_color);
+    manual_read_handler(&start_color);
     esl_pwm_led_config(start_color, state_write_handler);
 }
-
-
-
-
-
-
-
-
-
