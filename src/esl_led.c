@@ -47,7 +47,7 @@ static char* led_state_names[LED_STATE_COUNT] =
 
 static char* led_event_names[LED_EVENT_COUNT] =
 {
-    [VIEW_color_ALL] = "Current color: ",
+    [VIEW_COLOR_ALL] = "Current color: ",
     [CHANGE_MODE]    = "Change mode!",
     [START_EDITING]  = "Editing!",
     [STOP_EDITING]   = "Stop editing!",
@@ -76,7 +76,7 @@ static void esl_fsm_led(led_event_t event)
         goto esl_fsm_led_end;
     }
 
-    if (event == VIEW_color_ALL)
+    if (event == VIEW_COLOR_ALL)
     {
         led_color_context.rgb_color = hsv_to_rgb(&led_color_context.new_color);
         esl_log_color_hsv(led_event_names[event], &led_color_context.new_color);
@@ -227,9 +227,9 @@ static void update_rgb_pwm(void)
 {    
     led_color_context.rgb_color = hsv_to_rgb(&led_color_context.new_color);   
 
-    pwm_0_seq_values.channel_1 = (uint16_t)((led_color_context.rgb_color.red * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 255);
-    pwm_0_seq_values.channel_2 = (uint16_t)((led_color_context.rgb_color.green * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 255);
-    pwm_0_seq_values.channel_3 = (uint16_t)((led_color_context.rgb_color.blue * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE) / 255);
+    pwm_0_seq_values.channel_1 = (uint16_t)((led_color_context.rgb_color.red * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE + 127) / 255);
+    pwm_0_seq_values.channel_2 = (uint16_t)((led_color_context.rgb_color.green * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE + 127) / 255);
+    pwm_0_seq_values.channel_3 = (uint16_t)((led_color_context.rgb_color.blue * NRFX_PWM_DEFAULT_CONFIG_TOP_VALUE + 127) / 255);
 }
 
 static void smooth_value_cycle(void* value_ptr,
@@ -314,7 +314,7 @@ void esl_led_pwm_process(void)
 
 void view_current_color(void)
 {
-    led_color_context.btn_event = VIEW_color_ALL;
+    led_color_context.btn_event = VIEW_COLOR_ALL;
 }
 
 void change_mode(void)
@@ -349,10 +349,10 @@ rgb_color_t hsv_to_rgb(hsv_color_t* hsv)
 
     s = ((uint32_t)hsv->sat * MAX_RGB + 50) / 100;
     v = ((uint32_t)hsv->val * MAX_RGB + 50) / 100;
-    
-    uint8_t p = (uint8_t)((v * (MAX_RGB - s)) / MAX_RGB);
-    uint8_t q = (uint8_t)((v * (MAX_RGB - ((s * remainder) / MAX_RGB))) / MAX_RGB);
-    uint8_t t = (uint8_t)((v * (MAX_RGB - ((s * (MAX_RGB - remainder)) / MAX_RGB))) / MAX_RGB);
+
+    uint8_t p = (uint8_t)((v * (MAX_RGB - s) + MAX_RGB / 2) / MAX_RGB);
+    uint8_t q = (uint8_t)((v * (MAX_RGB - ((s * remainder + MAX_RGB / 2) / MAX_RGB)) + MAX_RGB / 2) / MAX_RGB);
+    uint8_t t = (uint8_t)((v * (MAX_RGB - ((s * (MAX_RGB - remainder) + MAX_RGB / 2) / MAX_RGB)) + MAX_RGB / 2) / MAX_RGB);
 
     switch (region)
     {
@@ -440,19 +440,19 @@ hsv_color_t current_hsv_request(void)
     return led_color_context.new_color;
 }
 
-rgb_color_t current_rgb_from_cli_request(void)
+rgb_color_t current_rgb_request(void)
 {
-    led_color_context.rgb_color = hsv_to_rgb(&led_color_context.new_color);
     return led_color_context.rgb_color;
 }
 
-void rgb_from_cli_set(rgb_color_t* color)
+void rgb_set(rgb_color_t* color)
 {
+    led_color_context.rgb_color = *color;
     led_color_context.new_color = rgb_to_hsv(color);
     update_rgb_pwm();
 }
 
-void hsv_from_cli_set(hsv_color_t* color)
+void hsv_set(hsv_color_t* color)
 {
     led_color_context.new_color = *color;
     update_rgb_pwm();

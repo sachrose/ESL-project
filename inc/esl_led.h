@@ -36,7 +36,7 @@ typedef enum
 
 typedef enum
 {
-    VIEW_color_ALL = 0,
+    VIEW_COLOR_ALL = 0,
     CHANGE_MODE,
     START_EDITING,
     STOP_EDITING,
@@ -87,11 +87,11 @@ hsv_color_t rgb_to_hsv(rgb_color_t* rgb);
 
 hsv_color_t current_hsv_request(void);
 
-rgb_color_t current_rgb_from_cli_request(void);
+rgb_color_t current_rgb_request(void);
 
-void rgb_from_cli_set(rgb_color_t* color);
+void rgb_set(rgb_color_t* color);
 
-void hsv_from_cli_set(hsv_color_t* color);
+void hsv_set(hsv_color_t* color);
 
 #endif
 

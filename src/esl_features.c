@@ -30,7 +30,7 @@ static void cmd_color_apply(uint32_t argc, char **argv);
 static void cmd_color_list(uint32_t argc, char **argv);
 static void cmd_color_help(uint32_t argc, char **argv);
 
-static void save_color_from_cli(hsv_color_t color, char* name);
+static void save_color(hsv_color_t color, char* name);
 static bool parse_number(char* string, uint32_t min, uint32_t max, uint32_t* out_value);
 static bool parse_color(char* const* numbers, bool is_rgb, void* out_ptr);
 static void esl_cli_print_colour_values(char* format, uint16_t value_1, uint8_t value_2, uint8_t value_3);
@@ -341,7 +341,7 @@ static void cmd_rgb(uint32_t argc, char **argv)
 
     if (argc == 1)
     {
-        rgb = current_rgb_from_cli_request();
+        rgb = current_rgb_request();
         esl_cli_print_colour_values("RGB", rgb.red, rgb.green, rgb.blue);
         goto cmd_rgb_end;
     }
@@ -354,7 +354,7 @@ static void cmd_rgb(uint32_t argc, char **argv)
 
     if (PARSE_COLOR(&argv[1], &rgb))
     {
-        rgb_from_cli_set(&rgb);
+        rgb_set(&rgb);
     }
     else
     {
@@ -385,7 +385,7 @@ static void cmd_hsv(uint32_t argc, char **argv)
 
     if (PARSE_COLOR(&argv[1], &hsv))
     {
-        hsv_from_cli_set(&hsv); 
+        hsv_set(&hsv); 
     }
     else
     {
@@ -434,7 +434,7 @@ static void cmd_color_add_rgb(uint32_t argc, char **argv)
     if (PARSE_COLOR(&argv[1], &rgb))
     {
         hsv = rgb_to_hsv(&rgb);
-        save_color_from_cli(hsv, argv[argc - 1]);
+        save_color(hsv, argv[argc - 1]);
     }
     else
     {
@@ -458,7 +458,7 @@ static void cmd_color_add_hsv(uint32_t argc, char **argv)
     
     if(PARSE_COLOR(&argv[1], &hsv))
     {
-        save_color_from_cli(hsv, argv[argc - 1]);
+        save_color(hsv, argv[argc - 1]);
     }
     else
     {
@@ -478,7 +478,7 @@ static void cmd_color_add_cur(uint32_t argc, char **argv)
     }
 
     hsv_color_t hsv = current_hsv_request();
-    save_color_from_cli(hsv, argv[argc - 1]);
+    save_color(hsv, argv[argc - 1]);
 
 cmd_color_add_cur_end:
     return;
@@ -496,7 +496,7 @@ static void cmd_color_apply(uint32_t argc, char **argv)
     {
         if (strcmp(argv[argc - 1], user_colors[i].name) == 0 && user_colors[i].type == NAMED_DATA)
         {
-            hsv_from_cli_set(&user_colors[i].color);
+            hsv_set(&user_colors[i].color);
             esl_cli_print_line("Color applied!\r\n");
             goto cmd_color_apply_end;
         }
@@ -575,12 +575,12 @@ cmd_color_help_end:
     return;    
 }
 
-static void save_color_from_cli(hsv_color_t color, char* name)
+static void save_color_(hsv_color_t color, char* name)
 {
     if (name == NULL)
     {
         esl_cli_print_line(cli_errors_list[UNKNOWN]);
-        goto save_color_from_cli_end;
+        goto save_color_end;
     }
 
     for (uint32_t i = 0; i < USER_COLOR_COUNT; i++)
@@ -588,7 +588,7 @@ static void save_color_from_cli(hsv_color_t color, char* name)
         if (strcmp(name, user_colors[i].name) == 0 && user_colors[i].type == NAMED_DATA)
         {
             esl_cli_print_line("Error: color with this name already exists!\r\n");
-            goto save_color_from_cli_end;
+            goto save_color_end;
         }
     }
     
@@ -601,12 +601,12 @@ static void save_color_from_cli(hsv_color_t color, char* name)
             strncpy(user_colors[i].name, name, USER_NAME_LEN - 1);
             user_colors[i].name[USER_NAME_LEN - 1] = '\0';
             esl_cli_print_line("New color saved!\r\n");
-            goto save_color_from_cli_end;
+            goto save_color_end;
         }
     }
     esl_cli_print_line(cli_errors_list[NO_EMPTY_SPACE]);
 
-save_color_from_cli_end:
+save_color_end:
     return;
 }
 
