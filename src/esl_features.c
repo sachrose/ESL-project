@@ -575,7 +575,7 @@ cmd_color_help_end:
     return;    
 }
 
-static void save_color_(hsv_color_t color, char* name)
+static void save_color(hsv_color_t color, char* name)
 {
     if (name == NULL)
     {
