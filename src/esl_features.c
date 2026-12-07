@@ -9,7 +9,7 @@
 static const uint16_t esl_device_id[ESL_LEDS_NUMBER] = ESL_DEVICE_ID;
 
 #if ESTC_USB_CLI_ENABLED
-static void esl_cli_init(void);
+static void esl_cli_init(save_color_callback_t save_color);
 static void usb_ev_handler(app_usbd_class_inst_t const* p_inst, app_usbd_cdc_acm_user_event_t event);
 static void esl_fsm_cli(cli_event_t event);
 static void state_sleep_handler(cli_event_t event);
@@ -94,7 +94,7 @@ APP_USBD_CDC_ACM_GLOBAL_DEF(usb_cdc_acm,
                             CDC_ACM_DATA_EPOUT,
                             APP_USBD_CDC_COMM_PROTOCOL_NONE);
 
-static user_color_t user_colors[USER_COLOR_COUNT];
+static user_color_t user_colors_cache[USER_COLOR_COUNT];
 
 static void esl_cli_init(save_color_callback_t save_color)
 {
@@ -102,7 +102,7 @@ static void esl_cli_init(save_color_callback_t save_color)
     app_usbd_class_append(class_cdc_acm);
 
     save_color_callback = save_color;
-    cli_read_handler(user_colors);
+    cli_read_handler(user_colors_cache);
 }
 
 static void usb_ev_handler(app_usbd_class_inst_t const* p_inst, app_usbd_cdc_acm_user_event_t event)
@@ -499,12 +499,12 @@ static void cmd_color_apply(uint32_t argc, char **argv)
 
     for (uint32_t i = 0; i < USER_COLOR_COUNT; i++)
     {
-        if (user_colors[i].type == NAMED_DATA && strcmp(argv[argc - 1], user_colors[i].name) == 0)
+        if (user_colors_cache[i].type == NAMED_DATA && strcmp(argv[argc - 1], user_colors_cache[i].name) == 0)
         {
-            hsv_set(&user_colors[i].color);
+            hsv_set(&user_colors_cache[i].color);
             if (save_color_callback != NULL)
             {
-                save_color_callback(&user_colors[i].color, true);
+                save_color_callback(&user_colors_cache[i].color, true);
             }
             esl_cli_print_line("Color applied!\r\n");
             goto cmd_color_apply_end;
@@ -526,14 +526,14 @@ static void cmd_color_del(uint32_t argc, char **argv)
     
     for (uint32_t i = 0; i < USER_COLOR_COUNT; i++)
     {
-        if (user_colors[i].type == NAMED_DATA && strcmp(argv[argc - 1], user_colors[i].name) == 0)
+        if (user_colors_cache[i].type == NAMED_DATA && strcmp(argv[argc - 1], user_colors_cache[i].name) == 0)
         {
-            user_colors[i].type = DELETED_DATA;
-
+            user_colors_cache[i].type = DELETED_DATA;
             if (save_color_callback != NULL)
             {
-                save_color_callback(&user_colors[i], false);
+                save_color_callback(&user_colors_cache[i], false);
             }
+            memset(&user_colors_cache[i], EMPTY_DATA, sizeof(user_color_t));
 
             esl_cli_print_line("Color deleted!\r\n");
             goto cmd_color_del_end;
@@ -556,9 +556,9 @@ static void cmd_color_list(uint32_t argc, char **argv)
 
     for (uint32_t i = 0; i < USER_COLOR_COUNT; i++)
     {
-        if (user_colors[i].type == NAMED_DATA)
+        if (user_colors_cache[i].type == NAMED_DATA)
         {
-            esl_cli_print_line(user_colors[i].name);
+            esl_cli_print_line(user_colors_cache[i].name);
             esl_cli_print_line("\r\n");
             is_empty = false;
         }
@@ -575,7 +575,7 @@ cmd_color_list_end:
 
 static void cmd_color_help(uint32_t argc, char **argv)
 {
-    if (argc != 0)
+    if (argc > 2)
     {
         esl_cli_print_line(cli_errors_list[UNKNOWN]);
         goto cmd_color_help_end;
@@ -607,7 +607,7 @@ static void save_color(hsv_color_t color, char* name)
 
     for (uint32_t i = 0; i < USER_COLOR_COUNT; i++)
     {
-        if (user_colors[i].type == NAMED_DATA && strcmp(name, user_colors[i].name) == 0)
+        if (user_colors_cache[i].type == NAMED_DATA && strcmp(name, user_colors_cache[i].name) == 0)
         {
             esl_cli_print_line("Error: color with this name already exists!\r\n");
             goto save_color_end;
@@ -616,17 +616,17 @@ static void save_color(hsv_color_t color, char* name)
     
     for (uint32_t i = 0; i < USER_COLOR_COUNT; i++)
     {
-        if (user_colors[i].type == EMPTY_DATA || user_colors[i].type == DELETED_DATA)
+        if (user_colors_cache[i].type == EMPTY_DATA || user_colors_cache[i].type == DELETED_DATA)
         {
-            memset(&user_colors[i], 0, sizeof(color_data_t));
-            user_colors[i].type = NAMED_DATA;
-            user_colors[i].color = color;
-            strncpy(user_colors[i].name, name, USER_NAME_LEN - 1);
-            user_colors[i].name[USER_NAME_LEN - 1] = '\0';
+            memset(&user_colors_cache[i], 0, sizeof(color_data_t));
+            user_colors_cache[i].type = NAMED_DATA;
+            user_colors_cache[i].color = color;
+            strncpy(user_colors_cache[i].name, name, USER_NAME_LEN - 1);
+            user_colors_cache[i].name[USER_NAME_LEN - 1] = '\0';
 
             if (save_color_callback != NULL)
             {
-                save_color_callback(&user_colors[i], false);
+                save_color_callback(&user_colors_cache[i], false);
             }
 
             esl_cli_print_line("New color saved!\r\n");
