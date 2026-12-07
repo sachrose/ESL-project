@@ -2,7 +2,6 @@
 #define ESL_EEPROM_H
 
 #include <stdint.h>
-#include <stdbool.h>
 #include "esl_types.h"
 
 #define BOOTLOADER_START_ADDR   0xE0000
@@ -26,11 +25,10 @@
 #define CLI_COLOR_START_ADDR        MANUAL_COLOR_END_ADDR // 0xDE000
 #define CLI_COLOR_END_ADDR          APP_DATA_END_ADDR     // 0xE0000
 
-#define MAX_COLOR_WORD_COUNT CLI_COLOR_WORD_COUNT
+#define MAX_COLOR_WORD_COUNT    CLI_COLOR_WORD_COUNT
 
 #else
 #define MAX_COLOR_WORD_COUNT    MANUAL_COLOR_WORD_COUNT
-
 #endif
 
 typedef struct
@@ -42,9 +40,10 @@ typedef struct
     uint32_t page_count;
 } rw_info_t;
 
-void manual_read_handler(hsv_word_t* hsv_word);
-
+#if ESTC_USB_CLI_ENABLED
 void cli_read_handler(color_data_t* data);
+#endif
+void manual_read_handler(hsv_word_t* hsv_word);
 
 void state_write_handler(void* data, bool is_manual);
 

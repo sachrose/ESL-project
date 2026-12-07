@@ -3,12 +3,19 @@
 #include "esl_eeprom.h"
 #include "nrfx_nvmc.h"
 
-//Для старого кода вызываете: state_erase_handler(MANUAL_COLOR_START_ADDR, MANUAL_COLOR_PAGE_COUNT, &manual_color_addr_write);
-//Для нового CLI-кода вызываете: state_erase_handler(CLI_COLOR_START_ADDR, CLI_COLOR_PAGE_COUNT, &cli_color_addr_write);
+static rw_info_t rw_info_get(bool is_manual);
+static bool is_word_empty(hsv_word_t* word);
+static bool is_word_valid(hsv_word_t* word);
+static void erase_pages(uint32_t start_addr, uint32_t page_count);
+static void state_erase_handler(uint32_t start_addr, uint32_t page_count, uint32_t* addr_to_write);
+
+#if ESTC_USB_CLI_ENABLED
+static void cache_restore(rw_info_t* info);
+static void cache_init(void* data);
+#endif
 
 static uint32_t manual_color_addr_write = MANUAL_COLOR_START_ADDR;
 static hsv_word_t* last_word = NULL;
-
 
 #if ESTC_USB_CLI_ENABLED
 static uint32_t cli_color_addr_write = CLI_COLOR_START_ADDR;
@@ -30,6 +37,7 @@ static rw_info_t rw_info_get(bool is_manual)
     }
     else
     {
+#if ESTC_USB_CLI_ENABLED
         return (rw_info_t)
         {
             .addr_to_write = &cli_color_addr_write,
@@ -38,36 +46,9 @@ static rw_info_t rw_info_get(bool is_manual)
             .words_count   = CLI_COLOR_WORD_COUNT,
             .page_count    = CLI_COLOR_PAGE_COUNT
         };
+#endif
+        return (rw_info_t) {};
     }
-}
-
-static void cache_restore(rw_info_t* info)
-{
-    if (user_color_cache == NULL)
-    {
-        goto cache_restore_end;
-    }
-
-    uint32_t step_bytes = info->words_count * APP_DATA_WORD_SIZE;
-
-    for (uint32_t i = 0; i < USER_COLOR_COUNT; i++)
-    {
-        if (user_color_cache[i].type == NAMED_DATA)
-        {
-            nrfx_nvmc_words_write(*info->addr_to_write, (const uint32_t*)&user_color_cache[i], info->words_count);
-            while (!nrfx_nvmc_write_done_check()) {}
-            *info->addr_to_write += step_bytes;
-        }
-    }
-
-cache_restore_end:
-    return;
-}
-
-static void cache_init(void* data)
-{
-    user_color_cache = (color_data_t*)data;
-    memset(data, EMPTY_DATA, sizeof(color_data_t) * USER_COLOR_COUNT);
 }
 
 static bool is_word_empty(hsv_word_t* word)
@@ -78,16 +59,6 @@ static bool is_word_empty(hsv_word_t* word)
 static bool is_word_valid(hsv_word_t* word)
 {
     return (word->hue <= MAX_HUE && word->sat <= MAX_SAT && word->val <= MAX_VAL);
-}
-
-static bool is_data_empty(color_data_t* data)
-{
-    return (data->type == EMPTY_DATA);
-}
-
-static bool is_data_valid(color_data_t* data)
-{
-    return (data->type == NAMED_DATA || data->type == DELETED_DATA);
 }
 
 static void erase_pages(uint32_t start_addr, uint32_t page_count)
@@ -118,6 +89,78 @@ static void state_erase_handler(uint32_t start_addr, uint32_t page_count, uint32
 state_erase_handler_end:
     return;
 }
+
+#if ESTC_USB_CLI_ENABLED
+static void cache_restore(rw_info_t* info)
+{
+    if (user_color_cache == NULL)
+    {
+        goto cache_restore_end;
+    }
+
+    uint32_t step_bytes = info->words_count * APP_DATA_WORD_SIZE;
+
+    for (uint32_t i = 0; i < USER_COLOR_COUNT; i++)
+    {
+        if (user_color_cache[i].type == NAMED_DATA)
+        {
+            nrfx_nvmc_words_write(*info->addr_to_write, (const uint32_t*)&user_color_cache[i], info->words_count);
+            while (!nrfx_nvmc_write_done_check()) {}
+            *info->addr_to_write += step_bytes;
+        }
+    }
+
+cache_restore_end:
+    return;
+}
+
+static void cache_init(void* data)
+{
+    user_color_cache = (color_data_t*)data;
+    memset(data, EMPTY_DATA, sizeof(color_data_t) * USER_COLOR_COUNT);
+}
+
+static bool is_data_empty(color_data_t* data)
+{
+    return (data->type == EMPTY_DATA);
+}
+
+static bool is_data_valid(color_data_t* data)
+{
+    return (data->type == NAMED_DATA || data->type == DELETED_DATA);
+}
+
+void cli_read_handler(color_data_t* data)
+{
+    if (data == NULL) return;
+
+    cache_init(data);
+    cli_color_addr_write = CLI_COLOR_START_ADDR;
+
+    for (uint32_t addr = CLI_COLOR_START_ADDR; addr < CLI_COLOR_END_ADDR; addr += sizeof(color_data_t))
+    {
+        color_data_t* current_data = (color_data_t*)addr;
+
+        if (current_data->type == EMPTY_DATA)
+        {
+            cli_color_addr_write = addr;
+            break;
+        }
+        else if (is_cli_record_valid(current_data))
+        {
+            cli_apply_record_to_ram(current_data, data);
+        }
+        else
+        {
+            state_erase_handler(CLI_COLOR_START_ADDR, CLI_COLOR_PAGE_COUNT, &cli_color_addr_write);
+            cache_init(data);
+            break;
+        }
+
+        cli_color_addr_write = addr + sizeof(color_data_t);
+    }
+}
+#endif
 
 void manual_read_handler(hsv_word_t* hsv_word)
 {    
@@ -159,37 +202,6 @@ state_read_handler_end:
     return;
 }
 
-void cli_read_handler(color_data_t* data)
-{
-    if (data == NULL) return;
-
-    cache_init(data);
-    cli_color_addr_write = CLI_COLOR_START_ADDR;
-
-    for (uint32_t addr = CLI_COLOR_START_ADDR; addr < CLI_COLOR_END_ADDR; addr += sizeof(color_data_t))
-    {
-        color_data_t* current_data = (color_data_t*)addr;
-
-        if (current_data->type == EMPTY_DATA)
-        {
-            cli_color_addr_write = addr;
-            break;
-        }
-        else if (is_cli_record_valid(current_data))
-        {
-            cli_apply_record_to_ram(current_data, data);
-        }
-        else
-        {
-            state_erase_handler(CLI_COLOR_START_ADDR, CLI_COLOR_PAGE_COUNT, &cli_color_addr_write);
-            cache_init(data);
-            break;
-        }
-
-        cli_color_addr_write = addr + sizeof(color_data_t);
-    }
-}
-
 void state_write_handler(void* data, bool is_manual)
 {   
     if (data == NULL)
@@ -207,7 +219,7 @@ void state_write_handler(void* data, bool is_manual)
         goto state_write_handler_end;
     }
     
-    const uint32_t words_to_write[MAX_COLOR_WORD_COUNT];
+    uint32_t words_to_write[MAX_COLOR_WORD_COUNT];
     memcpy(words_to_write, data, step_bytes);
 
     for (uint32_t i = 0; i < write_info.words_count; i++)
@@ -228,11 +240,13 @@ void state_write_handler(void* data, bool is_manual)
     if (*write_info.addr_to_write >= write_info.end_addr)
     {
         state_erase_handler(write_info.start_addr, write_info.page_count, write_info.addr_to_write);
-
+        
+#if ESTC_USB_CLI_ENABLED
         if (is_manual == false && user_color_cache != NULL)
         {
             cache_restore(&write_info);
         }
+#endif
     }
 
 state_write_handler_end:

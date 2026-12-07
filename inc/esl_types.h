@@ -2,6 +2,7 @@
 #define ESL_TYPES_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
 #define ESL_DEVICE_ID   {6, 6, 1, 3}
 
