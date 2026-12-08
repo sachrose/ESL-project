@@ -53,6 +53,8 @@ int main(void)
 
     while (true)
     {
+        __WFI();
+        
         while (app_usbd_event_queue_process())
         {
             /* Nothing to do */
@@ -64,11 +66,18 @@ int main(void)
     
         esl_led_pwm_process();
         esl_log_process();
-
+/*
         if (NRF_LOG_PROCESS() == false)
         {
             nrf_pwr_mgmt_run();
         }
+*/
     }
+
+        if (NRF_LOG_PROCESS() == false)
+        {
+            __WFE();
+        }
+        
 }  
 

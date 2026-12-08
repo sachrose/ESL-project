@@ -123,6 +123,7 @@ static void usb_ev_handler(app_usbd_class_inst_t const* p_inst, app_usbd_cdc_acm
         {
             cli_context.tx_done = true;
             ESL_LOG_DEBUG("TX done");
+            __SEV();
             break;
         }
         case APP_USBD_CDC_ACM_USER_EVT_RX_DONE:
@@ -732,6 +733,7 @@ static void esl_cli_print_line(char* output)
             /* Nothing to do */
         }
     }
+    __SEV();
 esl_cli_print_line_end:
     return;
 }
@@ -746,6 +748,7 @@ static void esl_cli_print_colour_values(char* format, uint16_t value_1, uint8_t 
     {
         esl_cli_print_line(tx_buf);
     }
+    __SEV();
 }
 
 static void erase_input(void)
@@ -763,6 +766,7 @@ void esl_cli_process(void)
     if (cli_context.state == EXECUTION && cli_context.cmd_ready)
     {
         ESL_LOG_INFO("Executing command: %s", cli_context.cmd_buffer);
+        __SEV();
         esl_fsm_cli(JUST_DO_IT);
     }   
 }

@@ -90,6 +90,7 @@ static void esl_fsm_led(led_event_t event)
                      led_event_names[event],
                      led_state_names[led_color_context.state],
                      led_state_names[new_state]);
+        __SEV();
         change_mode_handler(new_state);
         goto esl_fsm_led_end;
     }
@@ -196,7 +197,7 @@ static void change_mode_handler(led_state_t new_state)
                 led_color_context.save_color_callback(&led_color_context.new_color, true);
             }
 
-            ESL_LOG_INFO("New color saved!");
+            esl_log_info("New color saved!");
         }            
             update_status_pwm(MIN_COLOR_VALUE);
             break;
@@ -240,7 +241,7 @@ static void smooth_value_cycle(void* value_ptr,
 {   
     if (value_ptr == NULL || phase_down == NULL)
     {
-        ESL_LOG_DEBUG("NULL pointer!");
+        esl_log_error("NULL pointer!");
         goto smooth_value_cycle_end;
     }
     

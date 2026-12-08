@@ -20,19 +20,23 @@ void esl_log_process(void)
 void esl_log_info(char* string)
 {
     ESL_LOG_INFO("%s", string);
+    __SEV();
 }
 
 void esl_log_error(char* string)
 {
     ESL_LOG_ERROR("%s", string);
+    __SEV();
 }
 
 void esl_log_color_hsv(char* event, hsv_color_t* color)
 {
     ESL_LOG_INFO("%s %s [%d %d %d]", event, "HSV: ", color->hue, color->sat, color->val);
+    __SEV();
 }
 
 void esl_log_color_rgb(char* event, rgb_color_t* color)
 {
     ESL_LOG_INFO("%s %s [%d %d %d]", event, "RGB: ", color->red, color->green, color->blue);
+    __SEV();
 }
