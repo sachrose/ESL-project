@@ -69,7 +69,7 @@ static char* cli_errors_list[CLI_ERROR_COUNT] =
     [RANGE_RGB] = "Error: R, G, B must be numbers in range 0..255\r\n",
     [RANGE_HSV] ="Error: H, S, V must be numbers in range 0..360, 0..100, 0..100\r\n",
     [OVERFLOW] = "Error: Input is too long.\r\n",
-    [NO_EMPTY_SPACE] = "Error: No empty space'\r\n",
+    [NO_EMPTY_SPACE] = "Error: No empty space\r\n",
     [NOT_FOUND] = "Error: color not found\r\n"
 };
 

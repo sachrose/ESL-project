@@ -450,11 +450,21 @@ void rgb_set(rgb_color_t* color)
     led_color_context.rgb_color = *color;
     led_color_context.new_color = rgb_to_hsv(color);
     update_rgb_pwm();
+
+    if (led_color_context.save_color_callback != NULL)
+    {
+        led_color_context.save_color_callback(&led_color_context.new_color, true);
+    }
 }
 
 void hsv_set(hsv_color_t* color)
 {
     led_color_context.new_color = *color;
     update_rgb_pwm();
+
+    if (led_color_context.save_color_callback != NULL)
+    {
+        led_color_context.save_color_callback(&led_color_context.new_color, true);
+    }
 }
 #endif
