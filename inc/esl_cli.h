@@ -21,7 +21,7 @@
 #define MAX_ARGS       8 //If commands with different numbers of args are used, the max number of them will be used here. For now, it’s just my favorite number.
 #define NO_ARGS        1
 #define HSV_RGB_ARGS   4
-#define COLOR_ARGS    7
+#define COLOR_ARGS     7
 
 #define INPUT_MODE  0
 #define ESC_MODE    1

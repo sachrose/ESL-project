@@ -1,6 +1,6 @@
 #include <stdio.h>
 #include "nrf_cli.h"
-#include "esl_features.h"
+#include "esl_cli.h"
 #include "esl_log.h"
 #include "esl_led.h"
 #include "esl_button.h"
@@ -763,5 +763,3 @@ void esl_cli_process(void)
         esl_fsm_cli(JUST_DO_IT);
     }   
 }
-
-
