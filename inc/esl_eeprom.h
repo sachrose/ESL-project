@@ -1,5 +1,5 @@
-#ifndef ESL_EEPROM_H
-#define ESL_EEPROM_H
+#ifndef ESL_NWM_H
+#define ESL_NWM_H
 
 #include <stdint.h>
 #include "esl_types.h"

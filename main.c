@@ -38,14 +38,39 @@
  *
  */
 
-#include <stdbool.h>
+#include <stdint.h>
+ #include <stdbool.h>
 #include "nrf_gpio.h"
 #include "esl_led.h"
 #include "esl_log.h"
-#include "esl_features.h"
+#include "esl_cli.h"
 #include "nrf_log_ctrl.h"
 #include "nrf_pwr_mgmt.h"
 #include "app_usbd.h"
+
+static const uint16_t esl_device_id[ESL_LEDS_NUMBER] = ESL_DEVICE_ID;
+
+static void hardware_init(void)
+{
+    log_init();
+
+#if ESTC_USB_CLI_ENABLED
+    esl_cli_init(state_write_handler);
+#endif  
+    
+    app_timer_init();
+    
+    esl_button_config(view_current_color, change_mode, start_editing, stop_editing);
+ 
+    hsv_word_t start_color =
+    {
+        .hue = ESL_DEFAULT_HUE(esl_device_id[2], esl_device_id[3]),
+        .sat = ESL_DEFAULT_SATURATION,
+        .val = ESL_DEFAULT_VALUE
+    };
+    manual_read_handler(&start_color);
+    esl_pwm_led_config(start_color, state_write_handler);
+}
 
 int main(void)
 { 

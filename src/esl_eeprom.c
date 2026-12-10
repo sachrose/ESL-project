@@ -1,6 +1,6 @@
 #include <string.h>
 #include "esl_log.h"
-#include "esl_eeprom.h"
+#include "esl_nvm.h"
 #include "nrfx_nvmc.h"
 
 static rw_info_t rw_info_get(bool is_manual);

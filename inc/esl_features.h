@@ -1,7 +1,6 @@
-#ifndef ESL_FEATURES_H
-#define ESL_FEATURES_H
+#ifndef ESL_CLI_H
+#define ESL_CLI_H
 
-#if ESTC_USB_CLI_ENABLED
 #include "esl_led.h"
 #include "app_usbd.h"
 #include "app_usbd_serial_num.h"
@@ -86,8 +85,4 @@ typedef void (*cli_state_handler_t)(cli_event_t event);
 typedef void (*cmd_handler_t)(uint32_t argc, char **argv);
 
 void esl_cli_process(void);
-#endif
-
-void hardware_init(void);
-
 #endif
