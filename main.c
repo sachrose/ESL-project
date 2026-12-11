@@ -40,7 +40,9 @@
 
 #include <stdint.h>
  #include <stdbool.h>
-#include "nrf_gpio.h"
+#include "esl_types.h"
+#include "esl_button.h"
+#include "esl_nvm.h"
 #include "esl_led.h"
 #include "esl_log.h"
 #include "esl_cli.h"
@@ -69,7 +71,7 @@ static void hardware_init(void)
         .val = ESL_DEFAULT_VALUE
     };
     manual_read_handler(&start_color);
-    esl_pwm_led_config(start_color, state_write_handler);
+    esl_led_init(start_color, state_write_handler);
 }
 
 int main(void)

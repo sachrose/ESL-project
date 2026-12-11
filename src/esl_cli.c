@@ -3,10 +3,10 @@
 #include "esl_cli.h"
 #include "esl_log.h"
 #include "esl_led.h"
+#include "esl_color.h"
 #include "esl_button.h"
-#include "esl_eeprom.h"
+#include "esl_nvm.h"
 
-static void esl_cli_init(save_color_callback_t save_color);
 static void usb_ev_handler(app_usbd_class_inst_t const* p_inst, app_usbd_cdc_acm_user_event_t event);
 static void esl_fsm_cli(cli_event_t event);
 static void state_sleep_handler(cli_event_t event);
@@ -92,15 +92,6 @@ APP_USBD_CDC_ACM_GLOBAL_DEF(usb_cdc_acm,
                             APP_USBD_CDC_COMM_PROTOCOL_NONE);
 
 static user_color_t user_colors_cache[USER_COLOR_COUNT];
-
-static void esl_cli_init(save_color_callback_t save_color)
-{
-    app_usbd_class_inst_t const * class_cdc_acm = app_usbd_cdc_acm_class_inst_get(&usb_cdc_acm);
-    app_usbd_class_append(class_cdc_acm);
-
-    save_color_callback = save_color;
-    cli_read_handler(user_colors_cache);
-}
 
 static void usb_ev_handler(app_usbd_class_inst_t const* p_inst, app_usbd_cdc_acm_user_event_t event)
 {
@@ -753,6 +744,15 @@ static void erase_input(void)
         cli_context.cmd_buf_idx = 0;
     }
     cli_context.cmd_buf_overflow = false;
+}
+
+void esl_cli_init(save_color_callback_t save_color)
+{
+    app_usbd_class_inst_t const * class_cdc_acm = app_usbd_cdc_acm_class_inst_get(&usb_cdc_acm);
+    app_usbd_class_append(class_cdc_acm);
+
+    save_color_callback = save_color;
+    cli_read_handler(user_colors_cache);
 }
 
 void esl_cli_process(void)

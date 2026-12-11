@@ -84,5 +84,7 @@ typedef struct
 typedef void (*cli_state_handler_t)(cli_event_t event);
 typedef void (*cmd_handler_t)(uint32_t argc, char **argv);
 
+void esl_cli_init(save_color_callback_t save_color);
+
 void esl_cli_process(void);
 #endif

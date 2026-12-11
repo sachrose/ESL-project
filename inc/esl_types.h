@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#define ESL_LEDS_NUMBER 4
 #define ESL_DEVICE_ID   {6, 6, 1, 3}
 
 #define MAX_HUE          359
@@ -11,6 +12,10 @@
 #define MAX_VAL          100
 #define MAX_RGB          255
 #define MIN_COLOR_VALUE  0
+
+#define ESL_DEFAULT_HUE(a, b)   ((uint16_t)((MAX_HUE * ((a) * 10 + (b)) + 50) / 100))
+#define ESL_DEFAULT_SATURATION  MAX_SAT
+#define ESL_DEFAULT_VALUE       MAX_VAL
 
 #if ESTC_USB_CLI_ENABLED
 #define USER_COLOR_COUNT  10

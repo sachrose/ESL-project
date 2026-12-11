@@ -16,9 +16,11 @@ SRC_FILES += \
   $(SDK_ROOT)/modules/nrfx/mdk/gcc_startup_nrf52840.S \
   $(PROJ_DIR)/main.c \
   $(PROJ_DIR)/src/esl_button.c \
+  $(PROJ_DIR)/src/esl_color.c \
   $(PROJ_DIR)/src/esl_led.c \
   $(PROJ_DIR)/src/esl_log.c \
   $(PROJ_DIR)/src/esl_nvm.c \
+  $(PROJ_DIR)/src/esl_pwm.c \
   $(SDK_ROOT)/components/libraries/atomic/nrf_atomic.c \
   $(SDK_ROOT)/components/libraries/atomic_fifo/nrf_atfifo.c \
   $(SDK_ROOT)/components/libraries/balloc/nrf_balloc.c \
