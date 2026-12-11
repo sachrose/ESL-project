@@ -17,7 +17,7 @@ SRC_FILES += \
   $(PROJ_DIR)/main.c \
   $(PROJ_DIR)/src/esl_button.c \
   $(PROJ_DIR)/src/esl_color.c \
-  $(PROJ_DIR)/src/esl_led.c \
+  $(PROJ_DIR)/src/esl_led_ctrl.c \
   $(PROJ_DIR)/src/esl_log.c \
   $(PROJ_DIR)/src/esl_nvm.c \
   $(PROJ_DIR)/src/esl_pwm.c \

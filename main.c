@@ -43,7 +43,7 @@
 #include "esl_types.h"
 #include "esl_button.h"
 #include "esl_nvm.h"
-#include "esl_led.h"
+#include "esl_led_ctrl.h"
 #include "esl_log.h"
 #include "esl_cli.h"
 #include "nrf_log_ctrl.h"

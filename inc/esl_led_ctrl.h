@@ -1,5 +1,5 @@
-#ifndef ESL_LED_H
-#define ESL_LED_H
+#ifndef ESL_LED_CTRL_H
+#define ESL_LED_CTRL_H
 
 #include "app_timer.h"
 #include "esl_types.h"
