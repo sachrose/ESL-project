@@ -113,7 +113,9 @@ ifeq ($(ESTC_USB_CLI_ENABLED),1)
     $(SDK_ROOT)/components/libraries/cli/nrf_cli.c \
     $(SDK_ROOT)/components/libraries/log/src/nrf_log_frontend.c \
     $(SDK_ROOT)/components/libraries/queue/nrf_queue.c \
-    $(PROJ_DIR)/src/esl_cli.c
+    $(PROJ_DIR)/src/esl_usb_cdc.c \
+    $(PROJ_DIR)/src/esl_cli.c \
+    $(PROJ_DIR)/src/esl_cli_cmds.c
 else
   CFLAGS += -DESTC_USB_CLI_ENABLED=0
   CFLAGS += -DNRF_CLI_ENABLED=0

@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 #define ESL_LEDS_NUMBER 4
 #define ESL_DEVICE_ID   {6, 6, 1, 3}
@@ -18,6 +19,8 @@
 #define ESL_DEFAULT_VALUE       MAX_VAL
 
 #if ESTC_USB_CLI_ENABLED
+#define READ_SIZE   1
+
 #define USER_COLOR_COUNT  10
 #define USER_NAME_LEN     11
 #endif
@@ -41,6 +44,17 @@ typedef hsv_color_t hsv_word_t;
 typedef void (*save_color_callback_t)(void* new_color, bool is_manual);
 
 #if ESTC_USB_CLI_ENABLED
+typedef enum
+{
+    PORT_OPEN = 0,
+    PORT_CLOSE,
+    RX_CHAR,
+    JUST_DO_IT,
+    NONE
+} esl_usb_cdc_evt_t;
+
+typedef esl_usb_cdc_evt_t cli_event_t;
+
 typedef enum
 {
     EMPTY_DATA   = 0xFF,

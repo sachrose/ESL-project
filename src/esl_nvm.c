@@ -178,6 +178,7 @@ static void data_restore_from_cache(rw_info_t* info)
 data_restore_from_cache_end:
     return;
 }
+
 void cli_read_handler(color_data_t* cli_data)
 {
     if (cli_data == NULL)

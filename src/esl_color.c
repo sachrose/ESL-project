@@ -1,4 +1,3 @@
-#include <stddef.h>
 #include "esl_color.h"
 #include "esl_log.h"
 
