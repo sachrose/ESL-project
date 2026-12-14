@@ -1,6 +1,8 @@
 #ifndef ESL_CLI_CMDS_H
 #define ESL_CLI_CMDS_H
 
+#if ESTC_USB_CLI_ENABLED
+
 #include "esl_types.h"
 
 #define CMD_COUNT     4
@@ -17,4 +19,6 @@
 
 void esl_cli_cmds_init(save_color_callback_t save_color);
 
-#endif
+#endif //ESTC_USB_CLI_ENABLED
+
+#endif //ESL_CLI_CMDS_H

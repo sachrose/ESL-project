@@ -1,8 +1,8 @@
 #ifndef ESL_CLI_H
 #define ESL_CLI_H
 
-#include <stdint.h>
-#include <stdbool.h>
+#if ESTC_USB_CLI_ENABLED
+
 #include "esl_types.h"
 
 #define RX_QUEUE_SIZE   64
@@ -28,7 +28,7 @@
 }
 
 typedef void (*cli_state_handler_t)(cli_event_t event);
-typedef void (*cmd_handler_t)(uint32_t argc, char **argv);
+typedef void (*cmd_handler_t)(uint32_t argc, char** argv);
 
 typedef enum
 {
@@ -89,4 +89,6 @@ void esl_cli_print(const char* str);
 
 void esl_cli_cmds_reg(const cli_command_t* cmd_list, uint32_t cmd_count);
 
-#endif
+#endif //ESTC_USB_CLI_ENABLED
+
+#endif //ESL_CLI_H

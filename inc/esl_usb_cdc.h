@@ -1,8 +1,6 @@
 #ifndef ESL_USB_CDC_H
 #define ESL_USB_CDC_H
 
-#include <stdbool.h>
-#include <stdint.h>
 #include "esl_types.h"
 
 #define CDC_ACM_COMM_INTERFACE  2
@@ -20,7 +18,7 @@ typedef struct
     volatile bool tx_done;
 } usb_cdc_context_t;
 
-void esl_usb_cdc_init(esl_usb_cdc_evt_cb_t evt_callback);
+void esl_usb_cdc_init(esl_usb_cdc_evt_cb_t event_cb);
 
 void esl_usb_cdc_write(const char* output);
 

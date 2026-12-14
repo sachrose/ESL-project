@@ -29,7 +29,6 @@ static void usb_ev_handler(app_usbd_class_inst_t const* p_inst, app_usbd_cdc_acm
     {
         case APP_USBD_CDC_ACM_USER_EVT_PORT_OPEN:
         {
-            usb_cdc_context.tx_done = true;
             app_usbd_cdc_acm_read(&usb_cdc_acm, usb_cdc_context.rx_byte, READ_SIZE);
 
             if (usb_cdc_context.event_cb != NULL)
@@ -71,10 +70,9 @@ static void usb_ev_handler(app_usbd_class_inst_t const* p_inst, app_usbd_cdc_acm
     }
 }
 
-void esl_usb_cdc_init(esl_usb_cdc_evt_cb_t evt_callback)
+void esl_usb_cdc_init(esl_usb_cdc_evt_cb_t event_cb)
 {
-    usb_cdc_context.event_cb    = evt_callback;
-    usb_cdc_context.tx_done     = true;
+    usb_cdc_context.event_cb    = event_cb;
 
     app_usbd_class_inst_t const * class_cdc_acm = app_usbd_cdc_acm_class_inst_get(&usb_cdc_acm);
     app_usbd_class_append(class_cdc_acm);

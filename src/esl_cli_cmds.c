@@ -1,4 +1,4 @@
-#include <stdio.h>
+
 #include <string.h>
 #include "esl_led_ctrl.h"
 #include "esl_color.h"
@@ -6,23 +6,24 @@
 #include "esl_cli_cmds.h"
 #include "esl_nvm.h"
 
-static void esl_cli_print_colour_values(char* format, uint16_t value_1, uint8_t value_2, uint8_t value_3);
 static void cmd_help(uint32_t argc, char** argv);
-static void cmd_rgb(uint32_t argc, char **argv);
-static void cmd_hsv(uint32_t argc, char **argv);
-static void cmd_color(uint32_t argc, char **argv);
+static void cmd_rgb(uint32_t argc, char** argv);
+static void cmd_hsv(uint32_t argc, char** argv);
+static void cmd_color(uint32_t argc, char** argv);
 
-static void cmd_color_add_rgb(uint32_t argc, char **argv);
-static void cmd_color_add_hsv(uint32_t argc, char **argv);
-static void cmd_color_add_cur(uint32_t argc, char **argv);
-static void cmd_color_apply(uint32_t argc, char **argv);
-static void cmd_color_del(uint32_t argc, char **argv);
-static void cmd_color_list(uint32_t argc, char **argv);
-static void cmd_color_help(uint32_t argc, char **argv);
+static void cmd_color_add_rgb(uint32_t argc, char** argv);
+static void cmd_color_add_hsv(uint32_t argc, char** argv);
+static void cmd_color_add_cur(uint32_t argc, char** argv);
+static void cmd_color_apply(uint32_t argc, char** argv);
+static void cmd_color_del(uint32_t argc, char** argv);
+static void cmd_color_list(uint32_t argc, char** argv);
+static void cmd_color_help(uint32_t argc, char** argv);
 
+//Saves the color to a list in memory (4 words)
 static void save_color(hsv_color_t color, char* name);
 static bool parse_number(char* string, uint32_t min, uint32_t max, uint32_t* out_value);
 static bool parse_color(char* const* numbers, bool is_rgb, void* out_ptr);
+static void esl_cli_print_colour_values(char* format, uint16_t value_1, uint8_t value_2, uint8_t value_3);
 
 static const cli_command_t commands_list[CMD_COUNT] = 
 {
@@ -57,18 +58,6 @@ static user_color_t user_colors_cache[USER_COLOR_COUNT];
 
 save_color_callback_t save_color_callback = NULL;
 
-static void esl_cli_print_colour_values(char* format, uint16_t value_1, uint8_t value_2, uint8_t value_3)
-{
-    static char output_buf[LINE_OUT_SIZE];
-
-    uint32_t line = snprintf(output_buf, sizeof(output_buf), "%s: [%d %d %d]\r\n", format, value_1, value_2, value_3);
-    
-    if (line > 0)
-    {
-        esl_cli_print(output_buf);
-    }
-}
-
 static void cmd_help(uint32_t argc, char** argv)
 {
     if (argc != 1)
@@ -87,7 +76,7 @@ cmd_help_handler_end:
     return;
 }
 
-static void cmd_rgb(uint32_t argc, char **argv)
+static void cmd_rgb(uint32_t argc, char** argv)
 {
     rgb_color_t rgb;
 
@@ -98,7 +87,7 @@ static void cmd_rgb(uint32_t argc, char **argv)
         goto cmd_rgb_end;
     }
     
-    if (argc != 4)
+    if (argc != HSV_RGB_ARGS)
     {
         esl_cli_print(cli_errors_list[UNKNOWN]);
         goto cmd_rgb_end;
@@ -118,7 +107,7 @@ cmd_rgb_end:
     return;
 }
 
-static void cmd_hsv(uint32_t argc, char **argv)
+static void cmd_hsv(uint32_t argc, char** argv)
 {
     hsv_color_t hsv;
 
@@ -149,7 +138,7 @@ cmd_hsv_end:
     return;
 }
 
-static void cmd_color(uint32_t argc, char **argv)
+static void cmd_color(uint32_t argc, char** argv)
 {
     if (argc < 2)
     {
@@ -172,7 +161,7 @@ cmd_color_end:
     return;
 }
 
-static void cmd_color_add_rgb(uint32_t argc, char **argv)
+static void cmd_color_add_rgb(uint32_t argc, char** argv)
 {
     rgb_color_t rgb;
     hsv_color_t hsv;
@@ -198,7 +187,7 @@ cmd_color_add_rgb_end:
     return;
 }
 
-static void cmd_color_add_hsv(uint32_t argc, char **argv)
+static void cmd_color_add_hsv(uint32_t argc, char** argv)
 {
     hsv_color_t hsv;
 
@@ -221,7 +210,7 @@ cmd_color_add_hsv_end:
     return;
 }
 
-static void cmd_color_add_cur(uint32_t argc, char **argv)
+static void cmd_color_add_cur(uint32_t argc, char** argv)
 {
     if (argc != 2)
     {
@@ -236,7 +225,7 @@ cmd_color_add_cur_end:
     return;
 }
 
-static void cmd_color_apply(uint32_t argc, char **argv)
+static void cmd_color_apply(uint32_t argc, char** argv)
 {
     if (argc != 2)
     {
@@ -264,7 +253,7 @@ cmd_color_apply_end:
     return;
 }
 
-static void cmd_color_del(uint32_t argc, char **argv)
+static void cmd_color_del(uint32_t argc, char** argv)
 {
     if (argc != 2) {
         esl_cli_print(cli_errors_list[UNKNOWN]);
@@ -292,7 +281,7 @@ cmd_color_del_end:
     return;
 }
 
-static void cmd_color_list(uint32_t argc, char **argv)
+static void cmd_color_list(uint32_t argc, char** argv)
 {
     if (argc != 1) {
         esl_cli_print(cli_errors_list[UNKNOWN]);
@@ -320,7 +309,7 @@ cmd_color_list_end:
     return;
 }
 
-static void cmd_color_help(uint32_t argc, char **argv)
+static void cmd_color_help(uint32_t argc, char** argv)
 {
     if (argc > 2)
     {
@@ -348,7 +337,7 @@ static void save_color(hsv_color_t color, char* name)
     if (strlen(name) >= USER_NAME_LEN)
     {
         esl_cli_print(cli_errors_list[OVERFLOW]);
-        esl_cli_print("Max 10 chars!\r\n");
+        esl_cli_print("The name is at most 10 chars long!\r\n");
         goto save_color_end;
     }
 
@@ -461,6 +450,18 @@ static bool parse_color(char* const* numbers, bool is_rgb, void* out_ptr)
 
 parse_color_end:
     return result;
+}
+
+static void esl_cli_print_colour_values(char* format, uint16_t value_1, uint8_t value_2, uint8_t value_3)
+{
+    static char output_buf[LINE_OUT_SIZE];
+
+    uint32_t line = snprintf(output_buf, sizeof(output_buf), "%s: [%d %d %d]\r\n", format, value_1, value_2, value_3);
+    
+    if (line > 0)
+    {
+        esl_cli_print(output_buf);
+    }
 }
 
 void esl_cli_cmds_init(save_color_callback_t save_color)

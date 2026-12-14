@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include <stddef.h>
+#include <stdio.h>
 
 #define ESL_LEDS_NUMBER 4
 #define ESL_DEVICE_ID   {6, 6, 1, 3}
@@ -21,8 +21,8 @@
 #if ESTC_USB_CLI_ENABLED
 #define READ_SIZE   1
 
-#define USER_COLOR_COUNT  10
-#define USER_NAME_LEN     11
+#define USER_COLOR_COUNT    10
+#define USER_NAME_LEN       11
 #endif
 
 typedef struct
@@ -41,7 +41,7 @@ typedef struct
 
 typedef hsv_color_t hsv_word_t;
 
-typedef void (*save_color_callback_t)(void* new_color, bool is_manual);
+typedef void (*save_color_callback_t)(void* new_color, bool is_one_word);
 
 #if ESTC_USB_CLI_ENABLED
 typedef enum

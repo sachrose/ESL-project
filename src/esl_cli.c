@@ -144,7 +144,7 @@ static void state_receiving_handler(cli_event_t event)
             }
             default:
             {
-                if (ch >= 0x20 && ch < 0x7F) // Только печатные ASCII-символы
+                if (ch >= 0x20 && ch < 0x7F) // Only printable ASCII chars
                 {
                     esl_usb_cdc_write_buf(cli_context.rx_char, READ_SIZE);
                     if (!cli_context.cmd_ready && cli_context.cmd_buf_idx < (CMD_SIZE - 1))
@@ -315,9 +315,6 @@ static void erase_input(void)
 
 void esl_cli_init(save_color_callback_t save_color)
 {
-    cli_context.state     = SLEEP;
-    cli_context.esc_state = INPUT_MODE;
-
     esl_usb_cdc_init(esl_cli_ev_handler);
 
     esl_cli_cmds_init(save_color);

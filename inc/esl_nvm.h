@@ -1,7 +1,6 @@
 #ifndef ESL_NWM_H
 #define ESL_NWM_H
 
-#include <stdint.h>
 #include "esl_types.h"
 
 #define BOOTLOADER_START_ADDR   0xE0000
@@ -20,10 +19,10 @@
 
 
 #if ESTC_USB_CLI_ENABLED
-#define CLI_COLOR_WORD_COUNT        4
-#define CLI_COLOR_PAGE_COUNT        2
-#define CLI_COLOR_START_ADDR        MANUAL_COLOR_END_ADDR // 0xDE000
-#define CLI_COLOR_END_ADDR          APP_DATA_END_ADDR     // 0xE0000
+#define CLI_COLOR_WORD_COUNT    4
+#define CLI_COLOR_PAGE_COUNT    2
+#define CLI_COLOR_START_ADDR    MANUAL_COLOR_END_ADDR // 0xDE000
+#define CLI_COLOR_END_ADDR      APP_DATA_END_ADDR     // 0xE0000
 
 #define MAX_COLOR_WORD_COUNT    CLI_COLOR_WORD_COUNT
 
@@ -40,11 +39,14 @@ typedef struct
     uint32_t page_count;
 } rw_info_t;
 
-#if ESTC_USB_CLI_ENABLED
-void cli_read_handler(color_data_t* data);
-#endif
+//Turns on the RGB-led with the last saved color
 void manual_read_handler(hsv_word_t* hsv_word);
 
-void state_write_handler(void* data, bool is_manual);
+void write_handler(void* data, bool is_one_word);
+
+#if ESTC_USB_CLI_ENABLED
+//Fills the cache from nvm when the device is turned on
+void cli_read_handler(color_data_t* data);
+#endif
 
 #endif

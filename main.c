@@ -57,7 +57,7 @@ static void hardware_init(void)
     log_init();
 
 #if ESTC_USB_CLI_ENABLED
-    esl_cli_init(state_write_handler);
+    esl_cli_init(write_handler);
 #endif  
     
     app_timer_init();
@@ -71,7 +71,7 @@ static void hardware_init(void)
         .val = ESL_DEFAULT_VALUE
     };
     manual_read_handler(&start_color);
-    esl_led_init(start_color, state_write_handler);
+    esl_led_init(start_color, write_handler);
 }
 
 int main(void)
