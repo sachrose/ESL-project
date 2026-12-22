@@ -3,7 +3,6 @@
 #include "nrf_gpio.h"
 #include "nrf_gpiote.h"
 #include "nrfx_gpiote.h"
-#include "esl_log.h"
 
 static bool esl_button_state_get(void);
 static void button_IRQHandler(nrfx_gpiote_pin_t pin, nrf_gpiote_polarity_t action);
@@ -95,7 +94,7 @@ static void state_1_click_handler(button_event_t event)
 
     if (event == BTN_EVENT_TIMER_TIMEOUT)
     {
-        esl_log_info("Hold: start!");
+        //Hold start
         button_context.state = BTN_STATE_HOLD;
 
         if (button_context.hold_start_callback != NULL)
@@ -109,7 +108,7 @@ static void state_hold_handler(button_event_t event)
 {
     if (event == BTN_EVENT_RELEASED)
     {
-        esl_log_info("Hold: stop!");
+        //Hold stop
         button_context.state = BTN_STATE_SLEEP;
 
         if (button_context.hold_stop_callback != NULL)
@@ -128,7 +127,7 @@ static void state_wait_click_handler(button_event_t event)
     }
     else if (event == BTN_EVENT_TIMER_TIMEOUT)
     {
-        esl_log_info("Single click registered!");
+        //Single click registered
         button_context.state = BTN_STATE_SLEEP;
 
         if (button_context.single_click_callback != NULL)
@@ -142,7 +141,7 @@ static void state_2_click_handler(button_event_t event)
 {
     if (event == BTN_EVENT_RELEASED)
     {
-        esl_log_info("Double click registered!");
+        //Double click registered
         button_context.state = BTN_STATE_SLEEP;
 
         if (button_context.double_click_callback != NULL)

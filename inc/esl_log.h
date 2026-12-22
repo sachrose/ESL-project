@@ -18,6 +18,8 @@ void esl_log_process(void);
 
 void esl_log_info(char* string);
 
+void esl_log_error(char* string);
+
 void esl_log_color_hsv(char* event, hsv_color_t* color);
 
 void esl_log_color_rgb(char* event, rgb_color_t* color);

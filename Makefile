@@ -15,11 +15,12 @@ $(OUTPUT_DIRECTORY)/nrf52840_xxaa.out: \
 SRC_FILES += \
   $(SDK_ROOT)/modules/nrfx/mdk/gcc_startup_nrf52840.S \
   $(PROJ_DIR)/main.c \
-  $(PROJ_DIR)/src/esl_led.c \
-  $(PROJ_DIR)/src/esl_log.c \
   $(PROJ_DIR)/src/esl_button.c \
-  $(PROJ_DIR)/src/esl_features.c \
-  $(PROJ_DIR)/src/esl_eeprom.c \
+  $(PROJ_DIR)/src/esl_color.c \
+  $(PROJ_DIR)/src/esl_led_ctrl.c \
+  $(PROJ_DIR)/src/esl_log.c \
+  $(PROJ_DIR)/src/esl_nvm.c \
+  $(PROJ_DIR)/src/esl_pwm.c \
   $(SDK_ROOT)/components/libraries/atomic/nrf_atomic.c \
   $(SDK_ROOT)/components/libraries/atomic_fifo/nrf_atfifo.c \
   $(SDK_ROOT)/components/libraries/balloc/nrf_balloc.c \
@@ -29,6 +30,7 @@ SRC_FILES += \
   $(SDK_ROOT)/components/libraries/log/src/nrf_log_frontend.c \
   $(SDK_ROOT)/components/libraries/log/src/nrf_log_str_formatter.c \
   $(SDK_ROOT)/components/libraries/memobj/nrf_memobj.c \
+  $(SDK_ROOT)/components/libraries/pwr_mgmt/nrf_pwr_mgmt.c \
   $(SDK_ROOT)/components/libraries/ringbuf/nrf_ringbuf.c \
   $(SDK_ROOT)/components/libraries/sortlist/nrf_sortlist.c \
   $(SDK_ROOT)/components/libraries/timer/app_timer2.c \
@@ -69,6 +71,7 @@ INC_FOLDERS += \
   $(SDK_ROOT)/components/libraries/log \
   $(SDK_ROOT)/components/libraries/log/src \
   $(SDK_ROOT)/components/libraries/memobj \
+  $(SDK_ROOT)/components/libraries/mutex \
   $(SDK_ROOT)/components/libraries/queue \
   $(SDK_ROOT)/components/libraries/ringbuf \
   $(SDK_ROOT)/components/libraries/sortlist \
@@ -109,7 +112,10 @@ ifeq ($(ESTC_USB_CLI_ENABLED),1)
     $(SDK_ROOT)/components/libraries/balloc/nrf_balloc.c \
     $(SDK_ROOT)/components/libraries/cli/nrf_cli.c \
     $(SDK_ROOT)/components/libraries/log/src/nrf_log_frontend.c \
-    $(SDK_ROOT)/components/libraries/queue/nrf_queue.c
+    $(SDK_ROOT)/components/libraries/queue/nrf_queue.c \
+    $(PROJ_DIR)/src/esl_usb_cdc.c \
+    $(PROJ_DIR)/src/esl_cli.c \
+    $(PROJ_DIR)/src/esl_cli_cmds.c
 else
   CFLAGS += -DESTC_USB_CLI_ENABLED=0
   CFLAGS += -DNRF_CLI_ENABLED=0
